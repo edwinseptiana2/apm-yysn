@@ -15,6 +15,56 @@ const CARD_QUEUE: egui::Color32 = egui::Color32::from_rgb(255, 246, 224);
 const BRAND_GOLD: egui::Color32 = egui::Color32::from_rgb(174, 129, 42);
 const BRAND_RED: egui::Color32 = egui::Color32::from_rgb(176, 32, 45);
 
+fn font_bold(size: f32) -> egui::FontId {
+    egui::FontId::new(size, egui::FontFamily::Name("bold".into()))
+}
+
+fn font_medium(size: f32) -> egui::FontId {
+    egui::FontId::new(size, egui::FontFamily::Name("medium".into()))
+}
+
+fn configure_brand_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "montserrat-regular".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/Montserrat-Regular.ttf"))
+            .into(),
+    );
+    fonts.font_data.insert(
+        "montserrat-medium".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/Montserrat-Medium.ttf")).into(),
+    );
+    fonts.font_data.insert(
+        "montserrat-bold".to_owned(),
+        egui::FontData::from_static(include_bytes!("../assets/fonts/Montserrat-Bold.ttf")).into(),
+    );
+
+    if let Some(proportional) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+        proportional.insert(0, "montserrat-regular".to_owned());
+    }
+
+    let mut fallback = fonts
+        .families
+        .get(&egui::FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    fallback.retain(|name| name != "montserrat-regular");
+
+    let mut medium_family = vec!["montserrat-medium".to_owned()];
+    medium_family.extend(fallback.clone());
+    fonts
+        .families
+        .insert(egui::FontFamily::Name("medium".into()), medium_family);
+
+    let mut bold_family = vec!["montserrat-bold".to_owned()];
+    bold_family.extend(fallback);
+    fonts
+        .families
+        .insert(egui::FontFamily::Name("bold".into()), bold_family);
+
+    ctx.set_fonts(fonts);
+}
+
 fn load_brand_logo() -> image::ImageResult<image::RgbaImage> {
     let logo = image::load_from_memory(include_bytes!(
         "../assets/yrsi-kswi-jabar-logo.png"
@@ -23,6 +73,37 @@ fn load_brand_logo() -> image::ImageResult<image::RgbaImage> {
         .crop_imm(268, 194, 488, 488)
         .resize_exact(256, 256, image::imageops::FilterType::Lanczos3)
         .to_rgba8())
+}
+
+fn load_background_image() -> image::ImageResult<image::RgbaImage> {
+    let image = image::load_from_memory(include_bytes!("../assets/app-background.png"))?;
+    Ok(image.to_rgba8())
+}
+
+fn paint_background_cover(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    texture: &egui::TextureHandle,
+) {
+    let tex_size = texture.size_vec2();
+    let rect_aspect = rect.width() / rect.height().max(1.0);
+    let tex_aspect = tex_size.x / tex_size.y.max(1.0);
+    let uv = if rect_aspect > tex_aspect {
+        let visible_h = tex_aspect / rect_aspect;
+        let margin = (1.0 - visible_h) * 0.5;
+        egui::Rect::from_min_max(egui::pos2(0.0, margin), egui::pos2(1.0, 1.0 - margin))
+    } else {
+        let visible_w = rect_aspect / tex_aspect;
+        let margin = (1.0 - visible_w) * 0.5;
+        egui::Rect::from_min_max(egui::pos2(margin, 0.0), egui::pos2(1.0 - margin, 1.0))
+    };
+    painter.image(texture.id(), rect, uv, egui::Color32::WHITE);
+    // Lapisan lembut agar teks gelap tetap terbaca jelas di atas motif latar.
+    painter.rect_filled(
+        rect,
+        0.0,
+        egui::Color32::from_rgba_unmultiplied(244, 249, 246, 95),
+    );
 }
 
 #[allow(unsafe_code)]
@@ -105,6 +186,16 @@ fn main() -> eframe::Result<()> {
             std::process::exit(1);
         }
     };
+    let background = match load_background_image() {
+        Ok(image) => image,
+        Err(error) => {
+            eprintln!("Gagal memuat background aplikasi dari aset PNG: {error}");
+            std::process::exit(1);
+        }
+    };
+    let bg_width = background.width();
+    let bg_height = background.height();
+    let bg_rgba = background.into_raw();
     let logo_width = logo.width();
     let logo_height = logo.height();
     let logo_rgba = logo.into_raw();
@@ -157,13 +248,13 @@ fn main() -> eframe::Result<()> {
             style.visuals = visuals;
             style
                 .text_styles
-                .insert(egui::TextStyle::Heading, egui::FontId::proportional(36.0));
+                .insert(egui::TextStyle::Heading, font_bold(36.0));
             style
                 .text_styles
                 .insert(egui::TextStyle::Body, egui::FontId::proportional(22.0));
             style
                 .text_styles
-                .insert(egui::TextStyle::Button, egui::FontId::proportional(22.0));
+                .insert(egui::TextStyle::Button, font_bold(22.0));
             style
                 .text_styles
                 .insert(egui::TextStyle::Monospace, egui::FontId::proportional(20.0));
@@ -173,6 +264,7 @@ fn main() -> eframe::Result<()> {
             style.spacing.item_spacing = egui::vec2(10.0, 8.0);
             style.spacing.button_padding = egui::vec2(18.0, 12.0);
             style.spacing.interact_size.y = 36.0;
+            configure_brand_fonts(&creation_context.egui_ctx);
             creation_context.egui_ctx.set_style(style);
             let logo_image = egui::ColorImage::from_rgba_unmultiplied(
                 [logo_width as usize, logo_height as usize],
@@ -183,8 +275,18 @@ fn main() -> eframe::Result<()> {
                 logo_image,
                 egui::TextureOptions::LINEAR,
             );
+            let bg_image = egui::ColorImage::from_rgba_unmultiplied(
+                [bg_width as usize, bg_height as usize],
+                &bg_rgba,
+            );
+            let bg_texture = creation_context.egui_ctx.load_texture(
+                "app-background",
+                bg_image,
+                egui::TextureOptions::LINEAR,
+            );
             Ok(Box::new(ApmApp {
                 brand_logo: Some(logo_texture),
+                background_image: Some(bg_texture),
                 ..Default::default()
             }))
         }),
@@ -297,14 +399,13 @@ fn menu_card(
             ui.add_space(20.0);
             ui.label(
                 egui::RichText::new(title)
-                    .size(21.0)
-                    .strong()
+                    .font(font_bold(21.0))
                     .color(BRAND_NAVY),
             );
             ui.add_space(8.0);
             ui.label(
                 egui::RichText::new(description)
-                    .size(16.0)
+                    .font(font_medium(16.0))
                     .color(BRAND_MUTED),
             );
         },
@@ -414,7 +515,7 @@ fn navigation_buttons(
 ) -> (bool, bool) {
     let button_width = 220.0;
     let button_height = 60.0;
-    let gap = 16.0;
+    let gap = 20.0;
     let row_width = button_width * 2.0 + gap;
     let padding = ((ui.available_width() - row_width) / 2.0).max(0.0);
 
@@ -425,8 +526,7 @@ fn navigation_buttons(
                 [button_width, button_height],
                 egui::Button::new(
                     egui::RichText::new("<  Kembali ke menu")
-                        .size(20.0)
-                        .strong()
+                        .font(font_bold(20.0))
                         .color(BRAND_NAVY),
                 )
                 .fill(BRAND_MINT)
@@ -449,8 +549,7 @@ fn navigation_buttons(
                 primary_enabled,
                 egui::Button::new(
                     egui::RichText::new(primary_label)
-                        .size(20.0)
-                        .strong()
+                        .font(font_bold(20.0))
                         .color(primary_text),
                 )
                 .min_size(egui::vec2(button_width, button_height))
@@ -509,7 +608,7 @@ fn paint_step_indicator(
             center,
             egui::Align2::CENTER_CENTER,
             number.to_string(),
-            egui::FontId::proportional(20.0),
+            font_bold(20.0),
             if active { BRAND_WHITE } else { BRAND_MUTED },
         );
     }
@@ -525,6 +624,7 @@ enum FristaEvent {
 #[derive(Default)]
 struct ApmApp {
     brand_logo: Option<egui::TextureHandle>,
+    background_image: Option<egui::TextureHandle>,
     screen: Screen,
     coverage: Option<CoverageType>,
     patient_identifier: String,
@@ -537,6 +637,7 @@ struct ApmApp {
     queue_number: String,
     queue_checked: bool,
     maximized_by_embed: bool,
+    focus_input: bool,
 }
 
 impl ApmApp {
@@ -545,6 +646,7 @@ impl ApmApp {
         self.flow = flow;
         self.patient_identifier.clear();
         self.validation_error = None;
+        self.focus_input = true;
         self.screen = Screen::Identify;
     }
 
@@ -655,6 +757,7 @@ impl ApmApp {
         self.flow = FlowKind::default();
         self.queue_number.clear();
         self.queue_checked = false;
+        self.focus_input = false;
         self.screen = Screen::Welcome;
     }
 }
@@ -700,8 +803,7 @@ impl eframe::App for ApmApp {
                             egui::RichText::new(
                                 "YRSI KSWI Jabar — Software House",
                             )
-                            .size(14.0)
-                            .strong()
+                            .font(font_bold(14.0))
                             .color(BRAND_NAVY),
                         );
                         ui.label(
@@ -717,10 +819,13 @@ impl eframe::App for ApmApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BRAND_BACKGROUND))
             .show(context, |ui| {
+                if let Some(background) = &self.background_image {
+                    paint_background_cover(ui.painter(), ui.max_rect(), background);
+                }
                 ui.vertical_centered(|ui| {
-                    ui.add_space(18.0);
+                    ui.add_space(20.0);
                     show_brand_header(ui);
-                    ui.add_space(18.0);
+                    ui.add_space(24.0);
 
                     match self.screen {
                         Screen::Welcome => self.show_welcome(ui),
@@ -756,15 +861,13 @@ fn show_brand_header(ui: &mut egui::Ui) {
         ui.vertical(|ui| {
             ui.label(
                 egui::RichText::new("RSIA AL-ISLAM")
-                    .size(16.0)
-                    .strong()
+                    .font(font_bold(16.0))
                     .color(BRAND_EMERALD),
             );
             ui.heading("Anjungan Pendaftaran Mandiri");
             ui.label(
                 egui::RichText::new("PROTOTIPE • PENDAFTARAN RAWAT JALAN")
-                    .size(13.0)
-                    .strong()
+                    .font(font_medium(13.0))
                     .color(BRAND_TEAL),
             );
         });
@@ -781,8 +884,8 @@ impl ApmApp {
         else {
             return;
         };
-        let title_font = egui::FontId::proportional(20.0);
-        let status_font = egui::FontId::proportional(16.0);
+        let title_font = font_bold(20.0);
+        let status_font = font_medium(16.0);
         let status_text = |index: usize| -> &'static str {
             if index < current {
                 "Selesai"
@@ -855,14 +958,14 @@ impl ApmApp {
                     egui::pos2(column.center().x, column.top() + 50.0),
                     egui::Align2::CENTER_TOP,
                     *label,
-                    egui::FontId::proportional(20.0),
+                    title_font.clone(),
                     title_color,
                 );
                 painter.text(
                     egui::pos2(column.center().x, column.top() + 76.0),
                     egui::Align2::CENTER_TOP,
                     status_text(index),
-                    egui::FontId::proportional(16.0),
+                    status_font.clone(),
                     status_color,
                 );
                 if index + 1 < steps.len() {
@@ -877,16 +980,16 @@ impl ApmApp {
                 }
             }
         });
-        ui.add_space(14.0);
+        ui.add_space(24.0);
     }
 
     fn show_welcome(&mut self, ui: &mut egui::Ui) {
         ui.label("Selamat datang. Pilih layanan Anda:");
-        ui.add_space(18.0);
+        ui.add_space(20.0);
 
         let available_width = ui.available_width();
         let width = card_width(available_width);
-        let row_padding = ((available_width - (width * 2.0 + 12.0)) / 2.0).max(0.0);
+        let row_padding = ((available_width - (width * 2.0 + 16.0)) / 2.0).max(0.0);
         let mut daftar_clicked = false;
         let mut checkin_umum_clicked = false;
         let mut checkin_bpjs_clicked = false;
@@ -901,7 +1004,7 @@ impl ApmApp {
                 CARD_GENERAL,
                 BRAND_EMERALD,
             );
-            ui.add_space(12.0);
+            ui.add_space(16.0);
             checkin_umum_clicked = menu_card(
                 ui,
                 width,
@@ -911,7 +1014,7 @@ impl ApmApp {
                 BRAND_TEAL,
             );
         });
-        ui.add_space(12.0);
+        ui.add_space(16.0);
         ui.horizontal(|ui| {
             ui.add_space(row_padding);
             checkin_bpjs_clicked = menu_card(
@@ -922,7 +1025,7 @@ impl ApmApp {
                 CARD_BPJS,
                 BRAND_NAVY,
             );
-            ui.add_space(12.0);
+            ui.add_space(16.0);
             cek_clicked = menu_card(
                 ui,
                 width,
@@ -944,6 +1047,7 @@ impl ApmApp {
             self.queue_number.clear();
             self.queue_checked = false;
             self.validation_error = None;
+            self.focus_input = true;
             self.screen = Screen::CheckQueue;
         }
     }
@@ -951,8 +1055,9 @@ impl ApmApp {
     fn show_check_queue(&mut self, ui: &mut egui::Ui) {
         self.show_stepper(ui);
         ui.heading("Cek Nomor Urut Poli");
-        ui.add_space(12.0);
+        ui.add_space(10.0);
         ui.label("Masukkan nomor urut poli / nomor rekam medis:");
+        ui.add_space(12.0);
         let (input_changed, keypad_changed, submitted_by_scan) = ui
             .horizontal_top(|ui| {
                 let row_width = 360.0 + 28.0 + 56.0 * 3.0 + 6.0 * 2.0;
@@ -963,6 +1068,10 @@ impl ApmApp {
                         .vertical_align(egui::Align::Center)
                         .hint_text("Masukkan nomor urut poli Anda"),
                 );
+                if self.focus_input {
+                    queue_input.request_focus();
+                    self.focus_input = false;
+                }
                 let input_changed = queue_input.changed();
                 let submitted_by_scan = queue_input.lost_focus()
                     && ui.input(|input| input.key_pressed(egui::Key::Enter));
@@ -975,23 +1084,24 @@ impl ApmApp {
             self.validation_error = None;
             self.queue_checked = false;
         }
-        ui.add_space(12.0);
+        ui.add_space(16.0);
         ui.label(
             egui::RichText::new("Ketik atau pindai nomor, lalu pilih tombol di bawah.")
-                .size(16.0)
+                .font(font_medium(16.0))
                 .color(BRAND_MUTED),
         );
 
         if let Some(message) = &self.validation_error {
-            ui.colored_label(egui::Color32::RED, message);
             ui.add_space(8.0);
+            ui.colored_label(egui::Color32::RED, message);
         }
         if self.queue_checked {
+            ui.add_space(10.0);
             ui.label(
                 "Pencarian nomor urut belum terhubung ke SIMRS. Silakan tanya ke petugas untuk nomor urut Anda.",
             );
-            ui.add_space(10.0);
         }
+        ui.add_space(24.0);
         let (back_clicked, cek_clicked) = navigation_buttons(
             ui,
             "Cek Nomor Urut  >",
@@ -1029,13 +1139,17 @@ impl ApmApp {
                         ui.label(format!("Jalur: {}", coverage.label()));
                         ui.add_space(12.0);
                         ui.label(coverage.identifier_label());
-                        ui.add_space(8.0);
+                        ui.add_space(10.0);
                         let identifier_input = ui.add_sized(
                             [440.0, 48.0],
                             egui::TextEdit::singleline(&mut self.patient_identifier)
                                 .vertical_align(egui::Align::Center)
                                 .hint_text(hint),
                         );
+                        if self.focus_input {
+                            identifier_input.request_focus();
+                            self.focus_input = false;
+                        }
                         let input_changed = identifier_input.changed();
                         let scanner_submitted = identifier_input.lost_focus()
                             && ui.input(|input| input.key_pressed(egui::Key::Enter));
@@ -1050,22 +1164,23 @@ impl ApmApp {
         if input_changed || keypad_changed {
             self.validation_error = None;
         }
-        ui.add_space(12.0);
+        ui.add_space(16.0);
         ui.label(
             egui::RichText::new(if is_bpjs {
                 "Pindai kartu BPJS atau ketik nomornya, lalu lanjutkan."
             } else {
                 "Ketik atau pindai identitas Anda, lalu lanjutkan."
             })
-            .size(16.0)
+            .font(font_medium(16.0))
             .color(BRAND_MUTED),
         );
 
         if let Some(message) = &self.validation_error {
-            ui.colored_label(egui::Color32::RED, message);
             ui.add_space(8.0);
+            ui.colored_label(egui::Color32::RED, message);
         }
 
+        ui.add_space(24.0);
         let (back_clicked, submit_clicked) = navigation_buttons(
             ui,
             "Lanjutkan  >",
@@ -1082,7 +1197,6 @@ impl ApmApp {
 
     fn show_frista_process(&mut self, ui: &mut egui::Ui) {
         self.show_stepper(ui);
-        ui.add_space(4.0);
         egui::Frame::new()
             .fill(BRAND_WHITE)
             .stroke(egui::Stroke::new(1.0_f32, BRAND_BORDER))
@@ -1093,8 +1207,7 @@ impl ApmApp {
                 ui.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new("Ikuti petunjuk Frista dan tetap menghadap kamera.")
-                            .size(20.0)
-                            .strong()
+                            .font(font_bold(20.0))
                             .color(BRAND_RED),
                     );
                     ui.add_space(8.0);
@@ -1102,8 +1215,7 @@ impl ApmApp {
                     ui.add_space(4.0);
                     ui.label(
                         egui::RichText::new(self.process_step.as_str())
-                            .size(22.0)
-                            .strong()
+                            .font(font_bold(22.0))
                             .color(BRAND_RED),
                     );
                 });
@@ -1140,7 +1252,7 @@ impl ApmApp {
                     rect.center(),
                     egui::Align2::CENTER_CENTER,
                     "Menyiapkan Frista...",
-                    egui::FontId::proportional(24.0),
+                    font_bold(24.0),
                     BRAND_RED,
                 );
             }
@@ -1151,15 +1263,13 @@ impl ApmApp {
         self.show_stepper(ui);
         ui.heading(
             egui::RichText::new("Selamat!")
-                .size(44.0)
-                .strong()
+                .font(font_bold(44.0))
                 .color(BRAND_EMERALD),
         );
         ui.add_space(12.0);
         ui.label(
             egui::RichText::new("Anda berhasil terdaftar.")
-                .size(28.0)
-                .strong(),
+                .font(font_bold(28.0)),
         );
         ui.add_space(10.0);
         ui.label("Verifikasi wajah berhasil. Terima kasih sudah menggunakan layanan pendaftaran mandiri.");
@@ -1313,6 +1423,7 @@ mod tests {
     fn bpjs_app(identifier: &str) -> ApmApp {
         ApmApp {
             brand_logo: None,
+            background_image: None,
             screen: Screen::Identify,
             coverage: Some(CoverageType::Bpjs),
             patient_identifier: identifier.to_owned(),
@@ -1325,6 +1436,7 @@ mod tests {
             queue_number: String::new(),
             queue_checked: false,
             maximized_by_embed: false,
+            focus_input: false,
         }
     }
 
@@ -1387,6 +1499,7 @@ mod tests {
     fn non_bpjs_submission_never_touches_frista() {
         let mut app = ApmApp {
             brand_logo: None,
+            background_image: None,
             screen: Screen::Identify,
             coverage: Some(CoverageType::General),
             patient_identifier: "TEST-ID-123".to_owned(),
@@ -1399,6 +1512,7 @@ mod tests {
             queue_number: String::new(),
             queue_checked: false,
             maximized_by_embed: false,
+            focus_input: false,
         };
 
         app.submit_identifier_with(|_number, _progress| {
