@@ -1555,7 +1555,10 @@ mod imp {
             if !unsafe { IsWindowVisible(hwnd).as_bool() } {
                 continue;
             }
-            if window_text(hwnd).contains("APM - Pendaftaran Mandiri") {
+            let title = window_text(hwnd);
+            if title.contains("Anjungan Pendaftaran Mandiri (APM)")
+                || title.contains("APM - Pendaftaran Mandiri")
+            {
                 return Ok(hwnd);
             }
         }

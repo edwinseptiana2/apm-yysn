@@ -1,19 +1,17 @@
 use eframe::egui;
 
-const BRAND_EMERALD: egui::Color32 = egui::Color32::from_rgb(13, 110, 63);
-const BRAND_TEAL: egui::Color32 = egui::Color32::from_rgb(0, 150, 136);
-const BRAND_NAVY: egui::Color32 = egui::Color32::from_rgb(15, 37, 55);
-const BRAND_WHITE: egui::Color32 = egui::Color32::WHITE;
-const BRAND_BACKGROUND: egui::Color32 = egui::Color32::from_rgb(244, 249, 246);
+// Palet warna resmi Brand Identity RSIA Al-Islam (YRSI KSWI Jabar)
+const BRAND_EMERALD: egui::Color32 = egui::Color32::from_rgb(13, 110, 63); // #0D6E3F
+const BRAND_TEAL: egui::Color32 = egui::Color32::from_rgb(0, 150, 136); // #009688
+const BRAND_NAVY: egui::Color32 = egui::Color32::from_rgb(15, 37, 55); // #0F2537
+const BRAND_GOLD: egui::Color32 = egui::Color32::from_rgb(217, 119, 6); // #D97706
+const BRAND_WHITE: egui::Color32 = egui::Color32::WHITE; // #FFFFFF
+const BRAND_BACKGROUND: egui::Color32 = egui::Color32::from_rgb(244, 247, 246); // #F4F7F6
 const BRAND_MINT: egui::Color32 = egui::Color32::from_rgb(231, 243, 237);
 const BRAND_BORDER: egui::Color32 = egui::Color32::from_rgb(203, 222, 211);
 const BRAND_MUTED: egui::Color32 = egui::Color32::from_rgb(83, 105, 115);
-const CARD_GENERAL: egui::Color32 = egui::Color32::from_rgb(231, 243, 237);
-const CARD_CHECKIN: egui::Color32 = egui::Color32::from_rgb(226, 243, 241);
-const CARD_BPJS: egui::Color32 = egui::Color32::from_rgb(233, 239, 247);
-const CARD_QUEUE: egui::Color32 = egui::Color32::from_rgb(255, 246, 224);
-const BRAND_GOLD: egui::Color32 = egui::Color32::from_rgb(174, 129, 42);
 const BRAND_RED: egui::Color32 = egui::Color32::from_rgb(176, 32, 45);
+const HEADER_SUBTITLE: egui::Color32 = egui::Color32::from_rgb(214, 240, 229);
 
 fn font_bold(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("bold".into()))
@@ -65,19 +63,122 @@ fn configure_brand_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
 }
 
-fn load_brand_logo() -> image::ImageResult<image::RgbaImage> {
-    let logo = image::load_from_memory(include_bytes!(
-        "../assets/yrsi-kswi-jabar-logo.png"
-    ))?;
-    Ok(logo
-        .crop_imm(268, 194, 488, 488)
-        .resize_exact(256, 256, image::imageops::FilterType::Lanczos3)
-        .to_rgba8())
+fn load_texture_from_png(
+    ctx: &egui::Context,
+    name: &str,
+    bytes: &[u8],
+) -> image::ImageResult<egui::TextureHandle> {
+    let image = image::load_from_memory(bytes)?.to_rgba8();
+    let size = [image.width() as usize, image.height() as usize];
+    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+    Ok(ctx.load_texture(name, color_image, egui::TextureOptions::LINEAR))
 }
 
-fn load_background_image() -> image::ImageResult<image::RgbaImage> {
-    let image = image::load_from_memory(include_bytes!("../assets/app-background.png"))?;
-    Ok(image.to_rgba8())
+struct AppTextures {
+    logo: egui::TextureHandle,
+    background: egui::TextureHandle,
+    card_daftar: egui::TextureHandle,
+    card_checkin_umum: egui::TextureHandle,
+    card_mobile_jkn: egui::TextureHandle,
+    card_cetak_ulang: egui::TextureHandle,
+    scanner: egui::TextureHandle,
+    info_jadwal: egui::TextureHandle,
+    info_kamar: egui::TextureHandle,
+    info_bantuan: egui::TextureHandle,
+    icon_beranda: egui::TextureHandle,
+    icon_globe: egui::TextureHandle,
+    icon_ktp: egui::TextureHandle,
+    icon_bpjs: egui::TextureHandle,
+    icon_tiket: egui::TextureHandle,
+}
+
+impl AppTextures {
+    fn load(ctx: &egui::Context) -> image::ImageResult<Self> {
+        Ok(Self {
+            logo: load_texture_from_png(
+                ctx,
+                "logo-rsia",
+                include_bytes!("../assets/app-icon-logo.png"),
+            )?,
+            background: load_texture_from_png(
+                ctx,
+                "bg-apm",
+                include_bytes!("../assets/11_background_ui_apm.png"),
+            )?,
+            card_daftar: load_texture_from_png(
+                ctx,
+                "card-daftar",
+                include_bytes!("../assets/01_icon_daftar_hari_ini_pasien_umum.png"),
+            )?,
+            card_checkin_umum: load_texture_from_png(
+                ctx,
+                "card-checkin-umum",
+                include_bytes!("../assets/02_icon_checkin_pasien_umum.png"),
+            )?,
+            card_mobile_jkn: load_texture_from_png(
+                ctx,
+                "card-mobile-jkn",
+                include_bytes!("../assets/03_icon_checkin_mobile_jkn_booking.png"),
+            )?,
+            card_cetak_ulang: load_texture_from_png(
+                ctx,
+                "card-cetak-ulang",
+                include_bytes!("../assets/04_icon_cetak_ulang_bukti_antrean_printer.png"),
+            )?,
+            scanner: load_texture_from_png(
+                ctx,
+                "icon-scanner",
+                include_bytes!("../assets/05_icon_barcode_qr_ektp_scanner.png"),
+            )?,
+            info_jadwal: load_texture_from_png(
+                ctx,
+                "icon-jadwal",
+                include_bytes!("../assets/06_icon_jadwal_dokter_hari_ini.png"),
+            )?,
+            info_kamar: load_texture_from_png(
+                ctx,
+                "icon-kamar",
+                include_bytes!("../assets/07_icon_informasi_kamar.png"),
+            )?,
+            info_bantuan: load_texture_from_png(
+                ctx,
+                "icon-bantuan",
+                include_bytes!("../assets/08_icon_bantuan_petugas.png"),
+            )?,
+            icon_beranda: load_texture_from_png(
+                ctx,
+                "icon-beranda",
+                include_bytes!("../assets/15_icon_tombol_beranda.png"),
+            )?,
+            icon_globe: load_texture_from_png(
+                ctx,
+                "icon-globe",
+                include_bytes!("../assets/16_icon_pilih_bahasa_globe.png"),
+            )?,
+            icon_ktp: load_texture_from_png(
+                ctx,
+                "icon-ktp",
+                include_bytes!("../assets/12_icon_kartu_ektp_identitas.png"),
+            )?,
+            icon_bpjs: load_texture_from_png(
+                ctx,
+                "icon-bpjs",
+                include_bytes!("../assets/13_icon_kartu_bpjs_penjamin.png"),
+            )?,
+            icon_tiket: load_texture_from_png(
+                ctx,
+                "icon-tiket",
+                include_bytes!("../assets/17_icon_tiket_antrean_berhasil.png"),
+            )?,
+        })
+    }
+}
+
+fn load_window_icon() -> image::ImageResult<image::RgbaImage> {
+    let logo = image::load_from_memory(include_bytes!("../assets/app-icon-logo.png"))?;
+    Ok(logo
+        .resize_exact(256, 256, image::imageops::FilterType::Lanczos3)
+        .to_rgba8())
 }
 
 fn paint_background_cover(
@@ -98,16 +199,110 @@ fn paint_background_cover(
         egui::Rect::from_min_max(egui::pos2(margin, 0.0), egui::pos2(1.0 - margin, 1.0))
     };
     painter.image(texture.id(), rect, uv, egui::Color32::WHITE);
-    // Lapisan lembut agar teks gelap tetap terbaca jelas di atas motif latar.
+    // Lapisan overlay lembut (#F4F7F6) agar teks & kartu putih memiliki kontras tinggi.
     painter.rect_filled(
         rect,
         0.0,
-        egui::Color32::from_rgba_unmultiplied(244, 249, 246, 95),
+        egui::Color32::from_rgba_unmultiplied(244, 247, 246, 130),
     );
 }
 
 #[allow(unsafe_code)]
 mod frista;
+
+/// Konversi hari sejak Unix epoch ke `(tahun, bulan, hari)` Gregorian
+/// menggunakan algoritma civil-from-days (Howard Hinnant).
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    (y, m as u32, d as u32)
+}
+
+/// Format waktu & tanggal WIB (UTC+7) dari detik Unix epoch.
+fn format_wib_datetime(unix_secs: i64, lang: Language) -> (String, String) {
+    let wib_secs = unix_secs + 7 * 3600;
+    let days = wib_secs.div_euclid(86_400);
+    let secs_of_day = wib_secs.rem_euclid(86_400);
+    let hour = secs_of_day / 3600;
+    let minute = (secs_of_day % 3600) / 60;
+    // 1970-01-01 adalah Kamis (index 4 bila Minggu = 0).
+    let weekday = (days + 4).rem_euclid(7) as usize;
+    let (year, month, day) = civil_from_days(days);
+
+    let time_str = format!("{hour:02}:{minute:02} WIB");
+    let date_str = match lang {
+        Language::Id => {
+            const DAYS: [&str; 7] = [
+                "Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu",
+            ];
+            const MONTHS: [&str; 12] = [
+                "Januari",
+                "Februari",
+                "Maret",
+                "April",
+                "Mei",
+                "Juni",
+                "Juli",
+                "Agustus",
+                "September",
+                "Oktober",
+                "November",
+                "Desember",
+            ];
+            format!(
+                "{}, {day} {} {year}",
+                DAYS[weekday],
+                MONTHS[(month - 1) as usize]
+            )
+        }
+        Language::En => {
+            const DAYS: [&str; 7] = [
+                "Sunday",
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+            ];
+            const MONTHS: [&str; 12] = [
+                "January",
+                "February",
+                "March",
+                "April",
+                "May",
+                "June",
+                "July",
+                "August",
+                "September",
+                "October",
+                "November",
+                "December",
+            ];
+            format!(
+                "{}, {day} {} {year}",
+                DAYS[weekday],
+                MONTHS[(month - 1) as usize]
+            )
+        }
+    };
+    (time_str, date_str)
+}
+
+fn current_wib_datetime(lang: Language) -> (String, String) {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    format_wib_datetime(secs, lang)
+}
 
 fn main() -> eframe::Result<()> {
     // Mode uji langsung (nomor tidak dicetak ke stdout/stderr):
@@ -179,45 +374,34 @@ fn main() -> eframe::Result<()> {
         );
         std::process::exit(2);
     }
-    let logo = match load_brand_logo() {
+
+    let logo = match load_window_icon() {
         Ok(logo) => logo,
         Err(error) => {
-            eprintln!("Gagal memuat logo aplikasi dari aset PNG: {error}");
+            eprintln!("Gagal memuat ikon aplikasi dari aset PNG: {error}");
             std::process::exit(1);
         }
     };
-    let background = match load_background_image() {
-        Ok(image) => image,
-        Err(error) => {
-            eprintln!("Gagal memuat background aplikasi dari aset PNG: {error}");
-            std::process::exit(1);
-        }
-    };
-    let bg_width = background.width();
-    let bg_height = background.height();
-    let bg_rgba = background.into_raw();
-    let logo_width = logo.width();
-    let logo_height = logo.height();
-    let logo_rgba = logo.into_raw();
     let icon_data = egui::IconData {
-        rgba: logo_rgba.clone(),
-        width: logo_width,
-        height: logo_height,
+        width: logo.width(),
+        height: logo.height(),
+        rgba: logo.into_raw(),
     };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1280.0, 800.0])
+            .with_inner_size([1280.0, 1024.0])
             .with_min_inner_size([700.0, 520.0])
             .with_icon(std::sync::Arc::new(icon_data)),
         ..Default::default()
     };
 
     eframe::run_native(
-        "APM - Pendaftaran Mandiri",
+        "RSIA Al-Islam — Anjungan Pendaftaran Mandiri (APM)",
         options,
         Box::new(move |creation_context| {
-            // Mode terang saja dengan font besar untuk pengguna lanjut usia.
+            // Mode terang kiosk: teks tidak dapat diblok (user-select: none) dan font besar.
             let mut style = egui::Style::default();
+            style.interaction.selectable_labels = false;
             let mut visuals = egui::Visuals::light();
             visuals.override_text_color = Some(BRAND_NAVY);
             visuals.panel_fill = BRAND_BACKGROUND;
@@ -248,49 +432,58 @@ fn main() -> eframe::Result<()> {
             style.visuals = visuals;
             style
                 .text_styles
-                .insert(egui::TextStyle::Heading, font_bold(36.0));
+                .insert(egui::TextStyle::Heading, font_bold(34.0));
             style
                 .text_styles
-                .insert(egui::TextStyle::Body, egui::FontId::proportional(22.0));
+                .insert(egui::TextStyle::Body, egui::FontId::proportional(20.0));
             style
                 .text_styles
-                .insert(egui::TextStyle::Button, font_bold(22.0));
+                .insert(egui::TextStyle::Button, font_bold(20.0));
             style
                 .text_styles
                 .insert(egui::TextStyle::Monospace, egui::FontId::proportional(20.0));
             style
                 .text_styles
-                .insert(egui::TextStyle::Small, egui::FontId::proportional(16.0));
+                .insert(egui::TextStyle::Small, egui::FontId::proportional(15.0));
             style.spacing.item_spacing = egui::vec2(10.0, 8.0);
             style.spacing.button_padding = egui::vec2(18.0, 12.0);
-            style.spacing.interact_size.y = 36.0;
+            style.spacing.interact_size.y = 40.0;
             configure_brand_fonts(&creation_context.egui_ctx);
             creation_context.egui_ctx.set_style(style);
-            let logo_image = egui::ColorImage::from_rgba_unmultiplied(
-                [logo_width as usize, logo_height as usize],
-                &logo_rgba,
-            );
-            let logo_texture = creation_context.egui_ctx.load_texture(
-                "yrsi-kswi-jabar-logo",
-                logo_image,
-                egui::TextureOptions::LINEAR,
-            );
-            let bg_image = egui::ColorImage::from_rgba_unmultiplied(
-                [bg_width as usize, bg_height as usize],
-                &bg_rgba,
-            );
-            let bg_texture = creation_context.egui_ctx.load_texture(
-                "app-background",
-                bg_image,
-                egui::TextureOptions::LINEAR,
-            );
+
+            let textures = AppTextures::load(&creation_context.egui_ctx).map_err(|error| {
+                format!("Gagal memuat aset antarmuka aplikasi dari folder assets: {error}")
+            })?;
+
             Ok(Box::new(ApmApp {
-                brand_logo: Some(logo_texture),
-                background_image: Some(bg_texture),
+                textures: Some(textures),
                 ..Default::default()
             }))
         }),
     )
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Language {
+    #[default]
+    Id,
+    En,
+}
+
+impl Language {
+    fn toggle(&mut self) {
+        *self = match self {
+            Self::Id => Self::En,
+            Self::En => Self::Id,
+        };
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            Self::Id => "ID / EN",
+            Self::En => "EN / ID",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -318,6 +511,13 @@ impl CoverageType {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InfoTopic {
+    DoctorSchedule,
+    RoomAvailability,
+    StaffAssistance,
+}
+
 #[derive(Default)]
 enum Screen {
     #[default]
@@ -327,6 +527,7 @@ enum Screen {
     Success,
     CheckQueue,
     IntegrationUnavailable,
+    InfoOverlay(InfoTopic),
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -351,7 +552,7 @@ fn stepper_state(
     queue_checked: bool,
 ) -> Option<(&'static [&'static str], usize)> {
     match screen {
-        Screen::Welcome => None,
+        Screen::Welcome | Screen::InfoOverlay(_) => None,
         Screen::Identify => match (flow, coverage) {
             (_, Some(CoverageType::Bpjs)) => Some((&CHECKIN_BPJS_STEPS, 0)),
             (FlowKind::DaftarUmum, _) => Some((&DAFTAR_STEPS, 0)),
@@ -374,49 +575,324 @@ fn card_width(available_width: f32) -> f32 {
     ((available_width - 12.0) / 2.0).clamp(220.0, 420.0)
 }
 
+/// Menggambar efek kilau diagonal (shine sweep) yang terpotong rapi di dalam
+/// batas sudut melengkung sebuah kartu.
+fn paint_card_shine(painter: &egui::Painter, rect: egui::Rect, rounding: f32, progress: f32) {
+    let p = progress.clamp(0.0, 1.0);
+    // Ease in-out cubic agar sapuan terasa halus.
+    let eased = if p < 0.5 {
+        4.0 * p * p * p
+    } else {
+        1.0 - (-2.0 * p + 2.0).powi(3) / 2.0
+    };
+    let skew = rect.height() * 0.42;
+    let total_travel = rect.width() + skew + 180.0;
+    let center_x = rect.left() - skew * 0.5 - 90.0 + total_travel * eased;
+    let inner = rect.shrink(1.5);
+    let r = (rounding - 1.5).max(0.0);
+
+    let strips = 18usize;
+    let band_defs = [
+        (46.0_f32, 22u8),
+        (24.0_f32, 52u8),
+        (9.0_f32, 85u8),
+    ];
+
+    for (half_w, alpha) in band_defs {
+        let color = egui::Color32::from_rgba_unmultiplied(255, 255, 255, alpha);
+        for i in 0..strips {
+            let t0 = i as f32 / strips as f32;
+            let t1 = (i + 1) as f32 / strips as f32;
+            let y0 = egui::lerp(inner.top()..=inner.bottom(), t0);
+            let y1 = egui::lerp(inner.top()..=inner.bottom(), t1);
+
+            let corner_inset = |y: f32| -> f32 {
+                let dy = if y < inner.top() + r {
+                    (inner.top() + r) - y
+                } else if y > inner.bottom() - r {
+                    y - (inner.bottom() - r)
+                } else {
+                    0.0
+                };
+                if dy > 0.0 {
+                    r - (r * r - dy * dy).max(0.0).sqrt()
+                } else {
+                    0.0
+                }
+            };
+            let min_x0 = inner.left() + corner_inset(y0);
+            let max_x0 = inner.right() - corner_inset(y0);
+            let min_x1 = inner.left() + corner_inset(y1);
+            let max_x1 = inner.right() - corner_inset(y1);
+
+            let shift0 = (0.5 - t0) * skew;
+            let shift1 = (0.5 - t1) * skew;
+            let lx0 = (center_x + shift0 - half_w).clamp(min_x0, max_x0);
+            let rx0 = (center_x + shift0 + half_w).clamp(min_x0, max_x0);
+            let lx1 = (center_x + shift1 - half_w).clamp(min_x1, max_x1);
+            let rx1 = (center_x + shift1 + half_w).clamp(min_x1, max_x1);
+
+            if rx0 <= lx0 + 0.25 && rx1 <= lx1 + 0.25 {
+                continue;
+            }
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    egui::pos2(lx0, y0),
+                    egui::pos2(rx0, y0),
+                    egui::pos2(rx1, y1),
+                    egui::pos2(lx1, y1),
+                ],
+                color,
+                egui::Stroke::NONE,
+            ));
+        }
+    }
+}
+
+/// Kartu menu utama bergaya prototipe kiosk:
+/// rounded-2xl, bingkai aksen warna bersih, efek tekan (scale-95), shine effect, dan tombol aksi penuh.
+#[allow(clippy::too_many_arguments)]
 fn menu_card(
     ui: &mut egui::Ui,
     width: f32,
+    height: f32,
+    icon: Option<&egui::TextureHandle>,
     title: &str,
     description: &str,
-    fill: egui::Color32,
+    button_label: &str,
     accent: egui::Color32,
+    shine_progress: Option<f32>,
 ) -> bool {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 170.0), egui::Sense::click());
-    let stroke_width = if response.hovered() { 2.5_f32 } else { 1.0_f32 };
-    ui.painter().rect_filled(rect, 18.0, fill);
-    ui.painter().rect_stroke(
+    let (base_rect, response) =
+        ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click());
+    let hovered = response.hovered();
+    let pressed = response.is_pointer_button_down_on();
+    // Efek sentuh active:scale-95 saat ditekan pada layar kiosk.
+    let rect = if pressed {
+        base_rect.shrink2(egui::vec2(
+            base_rect.width() * 0.025,
+            base_rect.height() * 0.025,
+        ))
+    } else {
+        base_rect
+    };
+
+    let rounding = 16.0;
+    let painter = ui.painter();
+
+    // Bayangan lembut di bawah kartu.
+    painter.rect_filled(
+        rect.translate(egui::vec2(0.0, if pressed { 1.0 } else { 4.0 })),
+        rounding,
+        egui::Color32::from_rgba_unmultiplied(15, 37, 55, if hovered { 26 } else { 14 }),
+    );
+    // Permukaan kartu putih bersih.
+    painter.rect_filled(rect, rounding, BRAND_WHITE);
+    // Bingkai luar kartu bersih dengan warna aksen (tanpa garis atas).
+    let stroke_color = if hovered {
+        accent
+    } else {
+        egui::Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 150)
+    };
+    painter.rect_stroke(
         rect,
-        18.0,
-        egui::Stroke::new(stroke_width, accent),
+        rounding,
+        egui::Stroke::new(if hovered { 2.4_f32 } else { 1.6_f32 }, stroke_color),
         egui::StrokeKind::Inside,
     );
+
+    // Isi kartu: ikon, judul, deskripsi, dan tombol aksi penuh di bawah.
+    let inner = rect.shrink2(egui::vec2(18.0, 12.0));
+    let button_height = 38.0;
+    let button_rect = egui::Rect::from_min_max(
+        egui::pos2(inner.left(), inner.bottom() - button_height),
+        inner.right_bottom(),
+    );
+    let content_rect = egui::Rect::from_min_max(
+        inner.left_top(),
+        egui::pos2(inner.right(), button_rect.top() - 8.0),
+    );
+
     ui.scope_builder(
         egui::UiBuilder::new()
-            .max_rect(rect.shrink(16.0))
+            .max_rect(content_rect)
             .layout(egui::Layout::top_down(egui::Align::Center)),
         |ui| {
-            ui.add_space(20.0);
+            ui.spacing_mut().item_spacing.y = 2.0;
+            if let Some(tex) = icon {
+                ui.add(egui::Image::new((tex.id(), egui::vec2(48.0, 48.0))));
+                ui.add_space(4.0);
+            }
             ui.label(
                 egui::RichText::new(title)
-                    .font(font_bold(21.0))
+                    .font(font_bold(16.0))
                     .color(BRAND_NAVY),
             );
-            ui.add_space(8.0);
+            ui.add_space(2.0);
             ui.label(
                 egui::RichText::new(description)
-                    .font(font_medium(16.0))
+                    .font(font_medium(12.5))
                     .color(BRAND_MUTED),
             );
         },
     );
+
+    // Tombol aksi penuh di bagian bawah kartu.
+    let button_fill = if pressed {
+        accent.linear_multiply(0.85)
+    } else if hovered {
+        accent.linear_multiply(1.08)
+    } else {
+        accent
+    };
+    let painter = ui.painter();
+    painter.rect_filled(button_rect, 10.0, button_fill);
+    painter.text(
+        button_rect.center(),
+        egui::Align2::CENTER_CENTER,
+        button_label,
+        font_bold(14.5),
+        BRAND_WHITE,
+    );
+
+    if let Some(progress) = shine_progress {
+        paint_card_shine(painter, rect, rounding, progress);
+    }
+
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
     response.clicked()
 }
 
+/// Kartu pintasan informasi kecil di bagian bawah layar awal.
+fn quick_info_card(
+    ui: &mut egui::Ui,
+    width: f32,
+    icon: Option<&egui::TextureHandle>,
+    label: &str,
+) -> bool {
+    let (base_rect, response) =
+        ui.allocate_exact_size(egui::vec2(width, 60.0), egui::Sense::click());
+    let hovered = response.hovered();
+    let pressed = response.is_pointer_button_down_on();
+    let rect = if pressed {
+        base_rect.shrink2(egui::vec2(base_rect.width() * 0.02, 2.0))
+    } else {
+        base_rect
+    };
+
+    let painter = ui.painter();
+    painter.rect_filled(
+        rect.translate(egui::vec2(0.0, if pressed { 1.0 } else { 2.0 })),
+        12.0,
+        egui::Color32::from_rgba_unmultiplied(15, 37, 55, 12),
+    );
+    painter.rect_filled(rect, 12.0, BRAND_WHITE);
+    painter.rect_stroke(
+        rect,
+        12.0,
+        egui::Stroke::new(
+            if hovered { 1.8_f32 } else { 1.0_f32 },
+            if hovered { BRAND_TEAL } else { BRAND_BORDER },
+        ),
+        egui::StrokeKind::Inside,
+    );
+
+    let inner = rect.shrink2(egui::vec2(14.0, 8.0));
+    let icon_size = 36.0;
+    let icon_gap = 10.0;
+    if let Some(tex) = icon {
+        let icon_rect = egui::Rect::from_center_size(
+            egui::pos2(inner.left() + icon_size * 0.5, inner.center().y),
+            egui::vec2(icon_size, icon_size),
+        );
+        painter.image(
+            tex.id(),
+            icon_rect,
+            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+            egui::Color32::WHITE,
+        );
+    }
+    let text_left = if icon.is_some() {
+        inner.left() + icon_size + icon_gap
+    } else {
+        inner.left()
+    };
+    let text_rect = egui::Rect::from_min_max(egui::pos2(text_left, inner.top()), inner.right_bottom());
+    let galley = painter.layout(
+        label.to_owned(),
+        font_bold(12.5),
+        BRAND_NAVY,
+        text_rect.width().max(20.0),
+    );
+    let text_pos = egui::pos2(
+        text_rect.left(),
+        text_rect.center().y - galley.size().y * 0.5,
+    );
+    painter.galley(text_pos, galley, BRAND_NAVY);
+
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    response.clicked()
+}
+
+/// Input teks tunggal bergaya kiosk dengan border tegas agar jelas terlihat.
+fn styled_text_input(
+    ui: &mut egui::Ui,
+    value: &mut String,
+    width: f32,
+    hint: &str,
+    request_focus: bool,
+) -> (bool, bool) {
+    let input_id = ui.make_persistent_id(("styled-input", hint));
+    let is_focused = request_focus || ui.memory(|m| m.has_focus(input_id));
+    let border_color = if is_focused {
+        BRAND_TEAL
+    } else {
+        egui::Color32::from_rgb(130, 158, 150)
+    };
+    let border_width = if is_focused { 2.2_f32 } else { 1.6_f32 };
+    let bg_color = if is_focused {
+        BRAND_WHITE
+    } else {
+        egui::Color32::from_rgb(248, 251, 250)
+    };
+
+    let (input_changed, submitted) = egui::Frame::new()
+        .fill(bg_color)
+        .stroke(egui::Stroke::new(border_width, border_color))
+        .corner_radius(10.0)
+        .inner_margin(egui::Margin::symmetric(14, 10))
+        .show(ui, |ui| {
+            ui.set_width((width - 28.0).max(120.0));
+            let response = ui.add_sized(
+                [(width - 28.0).max(120.0), 34.0],
+                egui::TextEdit::singleline(value)
+                    .id(input_id)
+                    .frame(false)
+                    .font(font_bold(20.0))
+                    .vertical_align(egui::Align::Center)
+                    .hint_text(hint),
+            );
+            if request_focus {
+                response.request_focus();
+            }
+            let changed = response.changed();
+            let submitted =
+                response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+            (changed, submitted)
+        })
+        .inner;
+    (input_changed, submitted)
+}
+
+/// On-screen numpad besar dan ramah layar sentuh kiosk.
 fn numeric_keypad(ui: &mut egui::Ui, value: &mut String) -> bool {
     let mut changed = false;
     egui::Grid::new(ui.make_persistent_id("numeric-keypad"))
-        .spacing(egui::vec2(6.0, 6.0))
+        .spacing(egui::vec2(8.0, 8.0))
         .show(ui, |ui| {
             for row in [
                 ["1", "2", "3"],
@@ -425,16 +901,30 @@ fn numeric_keypad(ui: &mut egui::Ui, value: &mut String) -> bool {
                 ["CLEAR", "0", "BACKSPACE"],
             ] {
                 for key in row {
-                    let button_text = if matches!(key, "CLEAR" | "BACKSPACE") {
-                        ""
+                    let is_special = matches!(key, "CLEAR" | "BACKSPACE");
+                    let button_text = if is_special { "" } else { key };
+                    let fill = if key == "CLEAR" {
+                        egui::Color32::from_rgb(254, 242, 242)
+                    } else if key == "BACKSPACE" {
+                        BRAND_MINT
                     } else {
-                        key
+                        BRAND_WHITE
+                    };
+                    let stroke_color = if key == "CLEAR" {
+                        egui::Color32::from_rgb(240, 180, 180)
+                    } else {
+                        BRAND_BORDER
                     };
                     let response = ui.add_sized(
-                        [56.0, 42.0],
-                        egui::Button::new(egui::RichText::new(button_text).size(20.0))
-                            .fill(BRAND_WHITE)
-                            .stroke(egui::Stroke::new(1.0_f32, BRAND_BORDER)),
+                        [70.0, 52.0],
+                        egui::Button::new(
+                            egui::RichText::new(button_text)
+                                .font(font_bold(22.0))
+                                .color(BRAND_NAVY),
+                        )
+                        .fill(fill)
+                        .corner_radius(10.0)
+                        .stroke(egui::Stroke::new(1.2_f32, stroke_color)),
                     );
                     let response = match key {
                         "CLEAR" => response.on_hover_text("Hapus semua angka"),
@@ -442,33 +932,40 @@ fn numeric_keypad(ui: &mut egui::Ui, value: &mut String) -> bool {
                         _ => response,
                     };
 
-                    if matches!(key, "CLEAR" | "BACKSPACE") {
+                    if is_special {
                         let center = response.rect.center();
-                        let stroke = egui::Stroke::new(2.0_f32, BRAND_NAVY);
+                        let stroke = egui::Stroke::new(
+                            2.2_f32,
+                            if key == "CLEAR" {
+                                BRAND_RED
+                            } else {
+                                BRAND_NAVY
+                            },
+                        );
                         if key == "CLEAR" {
-                            ui.painter().circle_stroke(center, 8.0, stroke);
+                            ui.painter().circle_stroke(center, 9.0, stroke);
                             ui.painter().line_segment(
                                 [
-                                    egui::pos2(center.x - 3.0, center.y - 3.0),
-                                    egui::pos2(center.x + 3.0, center.y + 3.0),
+                                    egui::pos2(center.x - 4.0, center.y - 4.0),
+                                    egui::pos2(center.x + 4.0, center.y + 4.0),
                                 ],
                                 stroke,
                             );
                             ui.painter().line_segment(
                                 [
-                                    egui::pos2(center.x + 3.0, center.y - 3.0),
-                                    egui::pos2(center.x - 3.0, center.y + 3.0),
+                                    egui::pos2(center.x + 4.0, center.y - 4.0),
+                                    egui::pos2(center.x - 4.0, center.y + 4.0),
                                 ],
                                 stroke,
                             );
                         } else {
                             let points = [
-                                egui::pos2(center.x - 9.0, center.y),
-                                egui::pos2(center.x - 3.0, center.y - 7.0),
-                                egui::pos2(center.x + 9.0, center.y - 7.0),
-                                egui::pos2(center.x + 9.0, center.y + 7.0),
-                                egui::pos2(center.x - 3.0, center.y + 7.0),
-                                egui::pos2(center.x - 9.0, center.y),
+                                egui::pos2(center.x - 10.0, center.y),
+                                egui::pos2(center.x - 3.0, center.y - 8.0),
+                                egui::pos2(center.x + 10.0, center.y - 8.0),
+                                egui::pos2(center.x + 10.0, center.y + 8.0),
+                                egui::pos2(center.x - 3.0, center.y + 8.0),
+                                egui::pos2(center.x - 10.0, center.y),
                             ];
                             ui.painter().add(egui::Shape::line(points.to_vec(), stroke));
                             ui.painter().line_segment(
@@ -508,70 +1005,241 @@ fn numeric_keypad(ui: &mut egui::Ui, value: &mut String) -> bool {
     changed
 }
 
-fn navigation_buttons(
+/// Ikon panah vektor seragam untuk tombol Kembali (kiri) dan Lanjutkan (kanan).
+fn paint_arrow_icon(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    point_right: bool,
+    color: egui::Color32,
+) {
+    let dir = if point_right { 1.0_f32 } else { -1.0_f32 };
+    let stroke = egui::Stroke::new(2.4_f32, color);
+    let tail = egui::pos2(center.x - 8.0 * dir, center.y);
+    let tip = egui::pos2(center.x + 8.0 * dir, center.y);
+    painter.line_segment([tail, tip], stroke);
+    painter.line_segment(
+        [tip, egui::pos2(tip.x - 6.0 * dir, tip.y - 6.0)],
+        stroke,
+    );
+    painter.line_segment(
+        [tip, egui::pos2(tip.x - 6.0 * dir, tip.y + 6.0)],
+        stroke,
+    );
+}
+
+#[derive(Clone, Copy)]
+enum NavButtonIcon<'a> {
+    None,
+    Texture(&'a egui::TextureHandle),
+    ArrowLeft,
+    ArrowRight,
+}
+
+/// Ikon vektor layar penuh (expand/compress) pada header aplikasi.
+fn paint_fullscreen_icon(painter: &egui::Painter, center: egui::Pos2, is_fullscreen: bool, color: egui::Color32) {
+    let stroke = egui::Stroke::new(2.0_f32, color);
+    let outer = 8.0_f32;
+    let arm = 4.5_f32;
+    let corners = [
+        (-1.0_f32, -1.0_f32),
+        (1.0_f32, -1.0_f32),
+        (-1.0_f32, 1.0_f32),
+        (1.0_f32, 1.0_f32),
+    ];
+    for (sx, sy) in corners {
+        if is_fullscreen {
+            // Panah siku menghadap ke dalam (keluar layar penuh).
+            let tip = egui::pos2(center.x + sx * (outer - arm), center.y + sy * (outer - arm));
+            painter.line_segment([tip, egui::pos2(tip.x + sx * arm, tip.y)], stroke);
+            painter.line_segment([tip, egui::pos2(tip.x, tip.y + sy * arm)], stroke);
+        } else {
+            // Sudut menghadap ke luar (masuk layar penuh).
+            let tip = egui::pos2(center.x + sx * outer, center.y + sy * outer);
+            painter.line_segment([tip, egui::pos2(tip.x - sx * arm, tip.y)], stroke);
+            painter.line_segment([tip, egui::pos2(tip.x, tip.y - sy * arm)], stroke);
+        }
+    }
+}
+
+/// Tombol navigasi besar dengan ikon seragam.
+fn icon_nav_button(
     ui: &mut egui::Ui,
-    primary_label: &str,
+    width: f32,
+    height: f32,
+    icon: NavButtonIcon<'_>,
+    label: &str,
+    fill: egui::Color32,
+    stroke: egui::Color32,
+    text_color: egui::Color32,
+    enabled: bool,
+) -> bool {
+    let sense = if enabled {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
+    let (base_rect, response) = ui.allocate_exact_size(egui::vec2(width, height), sense);
+    let hovered = enabled && response.hovered();
+    let pressed = enabled && response.is_pointer_button_down_on();
+    let rect = if pressed {
+        base_rect.shrink2(egui::vec2(4.0, 2.0))
+    } else {
+        base_rect
+    };
+
+    let bg = if !enabled {
+        BRAND_BACKGROUND
+    } else if pressed {
+        fill.linear_multiply(0.88)
+    } else if hovered {
+        fill.linear_multiply(1.06)
+    } else {
+        fill
+    };
+    let fg = if enabled { text_color } else { BRAND_MUTED };
+    let border = if enabled { stroke } else { BRAND_BORDER };
+
+    ui.painter().rect_filled(rect, 12.0, bg);
+    ui.painter().rect_stroke(
+        rect,
+        12.0,
+        egui::Stroke::new(1.5_f32, border),
+        egui::StrokeKind::Inside,
+    );
+
+    let text_w = ui.fonts(|f| {
+        f.layout_no_wrap(label.to_owned(), font_bold(17.0), fg)
+            .size()
+            .x
+    });
+    let icon_gap = match icon {
+        NavButtonIcon::None => 0.0,
+        NavButtonIcon::Texture(_) => 34.0,
+        NavButtonIcon::ArrowLeft | NavButtonIcon::ArrowRight => 28.0,
+    };
+    let total = text_w + icon_gap;
+    let start_x = rect.center().x - total * 0.5;
+    let cy = rect.center().y;
+
+    match icon {
+        NavButtonIcon::None => {
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                label,
+                font_bold(17.0),
+                fg,
+            );
+        }
+        NavButtonIcon::Texture(tex) => {
+            let icon_rect = egui::Rect::from_center_size(
+                egui::pos2(start_x + 13.0, cy),
+                egui::vec2(26.0, 26.0),
+            );
+            ui.painter().image(
+                tex.id(),
+                icon_rect,
+                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                egui::Color32::WHITE,
+            );
+            ui.painter().text(
+                egui::pos2(start_x + icon_gap, cy),
+                egui::Align2::LEFT_CENTER,
+                label,
+                font_bold(17.0),
+                fg,
+            );
+        }
+        NavButtonIcon::ArrowLeft => {
+            paint_arrow_icon(ui.painter(), egui::pos2(start_x + 9.0, cy), false, fg);
+            ui.painter().text(
+                egui::pos2(start_x + icon_gap, cy),
+                egui::Align2::LEFT_CENTER,
+                label,
+                font_bold(17.0),
+                fg,
+            );
+        }
+        NavButtonIcon::ArrowRight => {
+            ui.painter().text(
+                egui::pos2(start_x, cy),
+                egui::Align2::LEFT_CENTER,
+                label,
+                font_bold(17.0),
+                fg,
+            );
+            paint_arrow_icon(
+                ui.painter(),
+                egui::pos2(start_x + text_w + 19.0, cy),
+                true,
+                fg,
+            );
+        }
+    }
+
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    enabled && response.clicked()
+}
+
+fn navigation_bar(
+    ui: &mut egui::Ui,
+    lang: Language,
+    primary_label: Option<&str>,
     primary_enabled: bool,
 ) -> (bool, bool) {
-    let button_width = 220.0;
-    let button_height = 60.0;
-    let gap = 20.0;
-    let row_width = button_width * 2.0 + gap;
-    let padding = ((ui.available_width() - row_width) / 2.0).max(0.0);
+    let back_label = match lang {
+        Language::Id => "Kembali",
+        Language::En => "Back",
+    };
+    let btn_h = 56.0;
+    let gap = 18.0;
+    let back_w = 200.0;
+    let primary_w = 240.0;
+    let row_w = if primary_label.is_some() {
+        back_w + primary_w + gap
+    } else {
+        back_w
+    };
+    let padding = ((ui.available_width() - row_w) / 2.0).max(0.0);
 
     ui.horizontal(|ui| {
         ui.add_space(padding);
-        let back_clicked = ui
-            .add_sized(
-                [button_width, button_height],
-                egui::Button::new(
-                    egui::RichText::new("<  Kembali ke menu")
-                        .font(font_bold(20.0))
-                        .color(BRAND_NAVY),
-                )
-                .fill(BRAND_MINT)
-                .stroke(egui::Stroke::new(1.5_f32, BRAND_TEAL)),
-            )
-            .clicked();
-        ui.add_space(gap);
-        let primary_fill = if primary_enabled {
-            BRAND_EMERALD
-        } else {
-            BRAND_BACKGROUND
-        };
-        let primary_text = if primary_enabled {
-            BRAND_WHITE
-        } else {
-            BRAND_MUTED
-        };
-        let primary_clicked = ui
-            .add_enabled(
+        let back_clicked = icon_nav_button(
+            ui,
+            back_w,
+            btn_h,
+            NavButtonIcon::ArrowLeft,
+            back_label,
+            BRAND_MINT,
+            BRAND_TEAL,
+            BRAND_NAVY,
+            true,
+        );
+        let primary_clicked = if let Some(label) = primary_label {
+            ui.add_space(gap);
+            icon_nav_button(
+                ui,
+                primary_w,
+                btn_h,
+                NavButtonIcon::ArrowRight,
+                label,
+                BRAND_EMERALD,
+                BRAND_EMERALD,
+                BRAND_WHITE,
                 primary_enabled,
-                egui::Button::new(
-                    egui::RichText::new(primary_label)
-                        .font(font_bold(20.0))
-                        .color(primary_text),
-                )
-                .min_size(egui::vec2(button_width, button_height))
-                .fill(primary_fill)
-                .stroke(egui::Stroke::new(
-                    1.5_f32,
-                    if primary_enabled {
-                        BRAND_EMERALD
-                    } else {
-                        BRAND_BORDER
-                    },
-                )),
             )
-            .clicked();
+        } else {
+            false
+        };
         (back_clicked, primary_clicked)
     })
     .inner
 }
 
 /// Indikator lingkaran satu langkah stepper: centang bila selesai,
-/// nomor bila berlangsung/belum mulai. Digambar manual pada titik
-/// tengah yang diberikan agar lebar kolom langkah terkontrol.
+/// nomor bila berlangsung/belum mulai.
 fn paint_step_indicator(
     painter: &egui::Painter,
     center: egui::Pos2,
@@ -586,20 +1254,20 @@ fn paint_step_indicator(
     } else {
         BRAND_BORDER
     };
-    painter.circle_filled(center, 22.0, fill);
+    painter.circle_filled(center, 20.0, fill);
     if done {
-        let stroke = egui::Stroke::new(4.0_f32, egui::Color32::WHITE);
+        let stroke = egui::Stroke::new(3.5_f32, BRAND_WHITE);
         painter.line_segment(
             [
-                egui::pos2(center.x - 10.0, center.y + 1.0),
-                egui::pos2(center.x - 3.0, center.y + 8.0),
+                egui::pos2(center.x - 9.0, center.y + 1.0),
+                egui::pos2(center.x - 2.0, center.y + 7.0),
             ],
             stroke,
         );
         painter.line_segment(
             [
-                egui::pos2(center.x - 3.0, center.y + 8.0),
-                egui::pos2(center.x + 11.0, center.y - 9.0),
+                egui::pos2(center.x - 2.0, center.y + 7.0),
+                egui::pos2(center.x + 10.0, center.y - 8.0),
             ],
             stroke,
         );
@@ -608,7 +1276,7 @@ fn paint_step_indicator(
             center,
             egui::Align2::CENTER_CENTER,
             number.to_string(),
-            font_bold(20.0),
+            font_bold(18.0),
             if active { BRAND_WHITE } else { BRAND_MUTED },
         );
     }
@@ -623,8 +1291,8 @@ enum FristaEvent {
 
 #[derive(Default)]
 struct ApmApp {
-    brand_logo: Option<egui::TextureHandle>,
-    background_image: Option<egui::TextureHandle>,
+    textures: Option<AppTextures>,
+    language: Language,
     screen: Screen,
     coverage: Option<CoverageType>,
     patient_identifier: String,
@@ -637,6 +1305,7 @@ struct ApmApp {
     queue_number: String,
     queue_checked: bool,
     maximized_by_embed: bool,
+    is_fullscreen: bool,
     focus_input: bool,
 }
 
@@ -722,11 +1391,15 @@ impl ApmApp {
                 }
                 Ok(FristaEvent::Done) => {
                     self.frista_rx = None;
+                    let _ = frista::unembed_and_hide_frista();
+                    self.frista_embedded = false;
                     self.screen = Screen::Success;
                     break;
                 }
                 Ok(FristaEvent::Failed(reason)) => {
                     self.frista_rx = None;
+                    let _ = frista::unembed_and_hide_frista();
+                    self.frista_embedded = false;
                     self.screen = Screen::IntegrationUnavailable;
                     self.status_message = Some(format!(
                         "Verifikasi wajah belum berhasil: {reason} Silakan minta bantuan petugas."
@@ -736,6 +1409,8 @@ impl ApmApp {
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.frista_rx = None;
+                    let _ = frista::unembed_and_hide_frista();
+                    self.frista_embedded = false;
                     self.screen = Screen::IntegrationUnavailable;
                     self.status_message = Some(
                         "Proses Frista berhenti tiba-tiba. Silakan minta bantuan petugas."
@@ -748,6 +1423,10 @@ impl ApmApp {
     }
 
     fn return_to_welcome(&mut self) {
+        if self.frista_embedded || self.frista_rx.is_some() {
+            let _ = frista::unembed_and_hide_frista();
+            self.frista_embedded = false;
+        }
         self.patient_identifier.clear();
         self.validation_error = None;
         self.status_message = None;
@@ -759,6 +1438,233 @@ impl ApmApp {
         self.queue_checked = false;
         self.focus_input = false;
         self.screen = Screen::Welcome;
+    }
+
+    fn show_header_bar(&mut self, context: &egui::Context) {
+        let (time_str, date_str) = current_wib_datetime(self.language);
+        egui::TopBottomPanel::top("apm-header")
+            .exact_height(84.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(BRAND_EMERALD)
+                    .inner_margin(egui::Margin::symmetric(24, 10)),
+            )
+            .show(context, |ui| {
+                // Garis aksen Warm Gold di tepi bawah header.
+                let panel_rect = ui.max_rect().expand2(egui::vec2(24.0, 10.0));
+                ui.painter().rect_filled(
+                    egui::Rect::from_min_max(
+                        egui::pos2(panel_rect.left(), panel_rect.bottom() - 4.0),
+                        panel_rect.right_bottom(),
+                    ),
+                    0.0,
+                    BRAND_GOLD,
+                );
+
+                ui.horizontal_centered(|ui| {
+                    // Sisi kiri: Logo yayasan (sudut melengkung) + judul + subjudul.
+                    if let Some(textures) = &self.textures {
+                        ui.add(
+                            egui::Image::new((textures.logo.id(), egui::vec2(54.0, 54.0)))
+                                .corner_radius(12.0),
+                        );
+                        ui.add_space(10.0);
+                    }
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.add_space(4.0);
+                        ui.label(
+                            egui::RichText::new(
+                                "RSIA AL-ISLAM — ANJUNGAN PENDAFTARAN MANDIRI (APM)",
+                            )
+                            .font(font_bold(20.0))
+                            .color(BRAND_WHITE),
+                        );
+                        ui.label(
+                            egui::RichText::new(
+                                "Yayasan Rumah Sakit Islam Kerja Sama Wanita Islam Jawa Barat",
+                            )
+                            .font(font_medium(13.0))
+                            .color(HEADER_SUBTITLE),
+                        );
+                    });
+
+                    // Sisi kanan: Jam digital WIB, tanggal, tombol layar penuh, dan tombol ganti bahasa.
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Tombol ikon Fullscreen / Exit Fullscreen.
+                        let (fs_rect, fs_resp) =
+                            ui.allocate_exact_size(egui::vec2(42.0, 42.0), egui::Sense::click());
+                        let fs_bg = if fs_resp.hovered() {
+                            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 52)
+                        } else {
+                            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 28)
+                        };
+                        ui.painter().rect_filled(fs_rect, 10.0, fs_bg);
+                        ui.painter().rect_stroke(
+                            fs_rect,
+                            10.0,
+                            egui::Stroke::new(
+                                1.0_f32,
+                                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 130),
+                            ),
+                            egui::StrokeKind::Inside,
+                        );
+                        paint_fullscreen_icon(
+                            ui.painter(),
+                            fs_rect.center(),
+                            self.is_fullscreen,
+                            BRAND_WHITE,
+                        );
+                        let fs_tip = match (self.language, self.is_fullscreen) {
+                            (Language::Id, false) => "Layar penuh",
+                            (Language::Id, true) => "Keluar layar penuh",
+                            (Language::En, false) => "Fullscreen",
+                            (Language::En, true) => "Exit fullscreen",
+                        };
+                        if fs_resp.hovered() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                        }
+                        if fs_resp.on_hover_text(fs_tip).clicked() {
+                            self.is_fullscreen = !self.is_fullscreen;
+                            context.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
+                                self.is_fullscreen,
+                            ));
+                        }
+
+                        ui.add_space(10.0);
+                        let lang_label = self.language.code();
+                        let (lang_rect, lang_resp) =
+                            ui.allocate_exact_size(egui::vec2(106.0, 42.0), egui::Sense::click());
+                        let lang_bg = if lang_resp.hovered() {
+                            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 48)
+                        } else {
+                            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 28)
+                        };
+                        ui.painter().rect_filled(lang_rect, 10.0, lang_bg);
+                        ui.painter().rect_stroke(
+                            lang_rect,
+                            10.0,
+                            egui::Stroke::new(
+                                1.0_f32,
+                                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 130),
+                            ),
+                            egui::StrokeKind::Inside,
+                        );
+                        ui.scope_builder(
+                            egui::UiBuilder::new()
+                                .max_rect(lang_rect.shrink2(egui::vec2(8.0, 4.0)))
+                                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                            |ui| {
+                                if let Some(textures) = &self.textures {
+                                    ui.add(egui::Image::new((
+                                        textures.icon_globe.id(),
+                                        egui::vec2(20.0, 20.0),
+                                    )));
+                                    ui.add_space(4.0);
+                                }
+                                ui.label(
+                                    egui::RichText::new(lang_label)
+                                        .font(font_bold(13.0))
+                                        .color(BRAND_WHITE),
+                                );
+                            },
+                        );
+                        if lang_resp.hovered() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                        }
+                        if lang_resp.clicked() {
+                            self.language.toggle();
+                        }
+
+                        // Tombol ikon Beranda (tanpa teks) di header saat bukan di layar utama.
+                        if !matches!(self.screen, Screen::Welcome) {
+                            ui.add_space(10.0);
+                            let (home_rect, home_resp) =
+                                ui.allocate_exact_size(egui::vec2(42.0, 42.0), egui::Sense::click());
+                            let home_bg = if home_resp.hovered() {
+                                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 52)
+                            } else {
+                                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 28)
+                            };
+                            ui.painter().rect_filled(home_rect, 10.0, home_bg);
+                            ui.painter().rect_stroke(
+                                home_rect,
+                                10.0,
+                                egui::Stroke::new(
+                                    1.0_f32,
+                                    egui::Color32::from_rgba_unmultiplied(255, 255, 255, 130),
+                                ),
+                                egui::StrokeKind::Inside,
+                            );
+                            if let Some(textures) = &self.textures {
+                                let icon_rect = egui::Rect::from_center_size(
+                                    home_rect.center(),
+                                    egui::vec2(24.0, 24.0),
+                                );
+                                ui.painter().image(
+                                    textures.icon_beranda.id(),
+                                    icon_rect,
+                                    egui::Rect::from_min_max(
+                                        egui::pos2(0.0, 0.0),
+                                        egui::pos2(1.0, 1.0),
+                                    ),
+                                    egui::Color32::WHITE,
+                                );
+                            }
+                            let home_tip = match self.language {
+                                Language::Id => "Beranda",
+                                Language::En => "Home",
+                            };
+                            if home_resp.hovered() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            }
+                            if home_resp.on_hover_text(home_tip).clicked() {
+                                self.return_to_welcome();
+                            }
+                        }
+
+                        ui.add_space(18.0);
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 1.0;
+                            ui.add_space(4.0);
+                            ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                                ui.label(
+                                    egui::RichText::new(time_str)
+                                        .font(font_bold(22.0))
+                                        .color(BRAND_WHITE),
+                                );
+                                ui.label(
+                                    egui::RichText::new(date_str)
+                                        .font(font_medium(12.5))
+                                        .color(HEADER_SUBTITLE),
+                                );
+                            });
+                        });
+                    });
+                });
+            });
+    }
+
+    fn show_footer_bar(&self, context: &egui::Context) {
+        egui::TopBottomPanel::bottom("apm-footer")
+            .exact_height(42.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(BRAND_WHITE)
+                    .stroke(egui::Stroke::new(1.0_f32, BRAND_BORDER))
+                    .inner_margin(egui::Margin::symmetric(20, 6)),
+            )
+            .show(context, |ui| {
+                ui.centered_and_justified(|ui| {
+                    ui.label(
+                        egui::RichText::new(
+                            "Sistem Informasi Manajemen RSIA Al-Islam — YRSI KSWI Jabar",
+                        )
+                        .font(font_medium(13.0))
+                        .color(BRAND_MUTED),
+                    );
+                });
+            });
     }
 }
 
@@ -774,118 +1680,63 @@ impl eframe::App for ApmApp {
         self.poll_frista_progress();
         if matches!(self.screen, Screen::FristaProcess) {
             context.request_repaint_after(std::time::Duration::from_millis(200));
-        } else if self.frista_embedded || self.maximized_by_embed {
-            if self.frista_embedded {
-                let _ = frista::unembed_and_hide_frista();
-                self.frista_embedded = false;
-            }
-            if self.maximized_by_embed {
-                context.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
-                self.maximized_by_embed = false;
+        } else {
+            // Segarkan jam digital WIB secara berkala.
+            context.request_repaint_after(std::time::Duration::from_secs(10));
+            if self.frista_embedded || self.maximized_by_embed {
+                if self.frista_embedded {
+                    let _ = frista::unembed_and_hide_frista();
+                    self.frista_embedded = false;
+                }
+                if self.maximized_by_embed {
+                    if !self.is_fullscreen {
+                        context.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+                    }
+                    self.maximized_by_embed = false;
+                }
             }
         }
-        egui::TopBottomPanel::bottom("apm-footer")
-            .exact_height(72.0)
-            .frame(
-                egui::Frame::new()
-                    .fill(BRAND_WHITE)
-                    .stroke(egui::Stroke::new(1.0_f32, BRAND_BORDER))
-                    .inner_margin(egui::Margin::symmetric(20, 8)),
-            )
-            .show(context, |ui| {
-                ui.horizontal(|ui| {
-                    if let Some(logo) = &self.brand_logo {
-                        ui.image((logo.id(), egui::vec2(44.0, 44.0)));
-                    }
-                    ui.add_space(8.0);
-                    ui.vertical(|ui| {
-                        ui.label(
-                            egui::RichText::new(
-                                "YRSI KSWI Jabar — Software House",
-                            )
-                            .font(font_bold(14.0))
-                            .color(BRAND_NAVY),
-                        );
-                        ui.label(
-                            egui::RichText::new(
-                                "Dikembangkan oleh Tim Pengembangan Teknologi Informasi  •  Hak Cipta © 2026  •  Penggunaan internal",
-                            )
-                            .size(12.0)
-                            .color(BRAND_MUTED),
-                        );
-                    });
-                });
-            });
+
+        self.show_header_bar(context);
+        self.show_footer_bar(context);
+
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BRAND_BACKGROUND))
             .show(context, |ui| {
-                if let Some(background) = &self.background_image {
-                    paint_background_cover(ui.painter(), ui.max_rect(), background);
+                if let Some(textures) = &self.textures {
+                    paint_background_cover(ui.painter(), ui.max_rect(), &textures.background);
                 }
-                ui.vertical_centered(|ui| {
-                    ui.add_space(20.0);
-                    show_brand_header(ui);
-                    ui.add_space(24.0);
-
-                    match self.screen {
-                        Screen::Welcome => self.show_welcome(ui),
-                        Screen::Identify => self.show_identification(ui),
-                        Screen::FristaProcess => self.show_frista_process(ui),
-                        Screen::Success => self.show_success(ui),
-                        Screen::CheckQueue => self.show_check_queue(ui),
-                        Screen::IntegrationUnavailable => self.show_integration_status(ui),
-                    }
-                });
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(16.0);
+                            match self.screen {
+                                Screen::Welcome => self.show_welcome(ui),
+                                Screen::Identify => self.show_identification(ui),
+                                Screen::FristaProcess => self.show_frista_process(ui),
+                                Screen::Success => self.show_success(ui),
+                                Screen::CheckQueue => self.show_check_queue(ui),
+                                Screen::IntegrationUnavailable => self.show_integration_status(ui),
+                                Screen::InfoOverlay(topic) => self.show_info_overlay(ui, topic),
+                            }
+                            ui.add_space(16.0);
+                        });
+                    });
             });
     }
 }
 
-fn show_brand_header(ui: &mut egui::Ui) {
-    let header_width = ui.available_width().min(560.0);
-    ui.horizontal(|ui| {
-        ui.add_space(((ui.available_width() - header_width) / 2.0).max(0.0));
-        let (icon_rect, _) = ui.allocate_exact_size(egui::vec2(48.0, 48.0), egui::Sense::hover());
-        let painter = ui.painter();
-        painter.rect_filled(icon_rect, 12.0, BRAND_EMERALD);
-        painter.rect_filled(
-            egui::Rect::from_center_size(icon_rect.center(), egui::vec2(24.0, 7.0)),
-            2.0,
-            BRAND_WHITE,
-        );
-        painter.rect_filled(
-            egui::Rect::from_center_size(icon_rect.center(), egui::vec2(7.0, 24.0)),
-            2.0,
-            BRAND_WHITE,
-        );
-        ui.add_space(12.0);
-        ui.vertical(|ui| {
-            ui.label(
-                egui::RichText::new("RSIA AL-ISLAM")
-                    .font(font_bold(16.0))
-                    .color(BRAND_EMERALD),
-            );
-            ui.heading("Anjungan Pendaftaran Mandiri");
-            ui.label(
-                egui::RichText::new("PROTOTIPE • PENDAFTARAN RAWAT JALAN")
-                    .font(font_medium(13.0))
-                    .color(BRAND_TEAL),
-            );
-        });
-    });
-}
-
 impl ApmApp {
-    /// Stepper pola "Title & Status": indikator lingkaran (nomor atau
-    /// centang bila selesai) dengan judul langkah dan teks status di
-    /// bawahnya, dihubungkan garis pemisah antar-langkah.
+    /// Stepper pola "Title & Status".
     fn show_stepper(&mut self, ui: &mut egui::Ui) {
         let Some((steps, current)) =
             stepper_state(self.flow, &self.screen, self.coverage, self.queue_checked)
         else {
             return;
         };
-        let title_font = font_bold(20.0);
-        let status_font = font_medium(16.0);
+        let title_font = font_bold(17.0);
+        let status_font = font_medium(13.5);
         let status_text = |index: usize| -> &'static str {
             if index < current {
                 "Selesai"
@@ -895,7 +1746,6 @@ impl ApmApp {
                 "Belum mulai"
             }
         };
-        // Perkirakan lebar total untuk menengahkan rangkaian langkah.
         let column_widths: Vec<f32> = steps
             .iter()
             .enumerate()
@@ -919,7 +1769,7 @@ impl ApmApp {
                 title_w.max(status_w).max(44.0)
             })
             .collect();
-        let separator_w = 56.0;
+        let separator_w = 52.0;
         let total: f32 = column_widths.iter().sum::<f32>()
             + separator_w * steps.len().saturating_sub(1) as f32
             + 8.0 * steps.len().saturating_sub(1) as f32;
@@ -945,24 +1795,24 @@ impl ApmApp {
                 };
                 let column_w = column_widths[index];
                 let (column, _response) =
-                    ui.allocate_exact_size(egui::vec2(column_w, 100.0), egui::Sense::hover());
+                    ui.allocate_exact_size(egui::vec2(column_w, 86.0), egui::Sense::hover());
                 let painter = ui.painter();
                 paint_step_indicator(
                     painter,
-                    egui::pos2(column.center().x, column.top() + 22.0),
+                    egui::pos2(column.center().x, column.top() + 20.0),
                     done,
                     active,
                     index + 1,
                 );
                 painter.text(
-                    egui::pos2(column.center().x, column.top() + 50.0),
+                    egui::pos2(column.center().x, column.top() + 44.0),
                     egui::Align2::CENTER_TOP,
                     *label,
                     title_font.clone(),
                     title_color,
                 );
                 painter.text(
-                    egui::pos2(column.center().x, column.top() + 76.0),
+                    egui::pos2(column.center().x, column.top() + 66.0),
                     egui::Align2::CENTER_TOP,
                     status_text(index),
                     status_font.clone(),
@@ -970,7 +1820,7 @@ impl ApmApp {
                 );
                 if index + 1 < steps.len() {
                     let (rect, _response) =
-                        ui.allocate_exact_size(egui::vec2(separator_w, 44.0), egui::Sense::hover());
+                        ui.allocate_exact_size(egui::vec2(separator_w, 40.0), egui::Sense::hover());
                     let y = rect.center().y;
                     let color = if done { BRAND_TEAL } else { BRAND_BORDER };
                     ui.painter().line_segment(
@@ -980,59 +1830,286 @@ impl ApmApp {
                 }
             }
         });
-        ui.add_space(24.0);
+        ui.add_space(12.0);
     }
 
     fn show_welcome(&mut self, ui: &mut egui::Ui) {
-        ui.label("Selamat datang. Pilih layanan Anda:");
-        ui.add_space(20.0);
-
         let available_width = ui.available_width();
-        let width = card_width(available_width);
-        let row_padding = ((available_width - (width * 2.0 + 16.0)) / 2.0).max(0.0);
+        let card_gap_x = 40.0;
+        let card_gap_y = 20.0;
+        let max_card_w = ((available_width - 24.0 - card_gap_x) / 2.0).max(220.0);
+        let width = card_width(available_width).min(max_card_w);
+        let container_w = (width * 2.0 + card_gap_x).min(available_width - 24.0);
+        let row_padding = ((available_width - container_w) / 2.0).max(0.0);
+
+        let is_id = self.language == Language::Id;
+        let greeting = if is_id {
+            "Assalamu'alaikum, Selamat Datang di RSIA Al-Islam"
+        } else {
+            "Assalamu'alaikum, Welcome to RSIA Al-Islam"
+        };
+        let greeting_sub = if is_id {
+            "Silakan sentuh menu pendaftaran di bawah ini untuk memulai"
+        } else {
+            "Please touch a registration menu below to begin"
+        };
+
+        // 1. Hero Greeting Banner (dengan ruang vertikal proporsional pada 1280×1024).
+        let extra_top = ((ui.available_height() - 650.0) * 0.35).clamp(0.0, 72.0);
+        if extra_top > 0.0 {
+            ui.add_space(extra_top);
+        }
+        ui.horizontal(|ui| {
+            ui.add_space(row_padding);
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 232))
+                .stroke(egui::Stroke::new(1.2_f32, BRAND_BORDER))
+                .corner_radius(16.0)
+                .inner_margin(egui::Margin::symmetric(24, 10))
+                .show(ui, |ui| {
+                    ui.set_width(container_w - 48.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(
+                            egui::RichText::new(greeting)
+                                .font(font_bold(22.0))
+                                .color(BRAND_NAVY),
+                        );
+                        ui.add_space(2.0);
+                        ui.label(
+                            egui::RichText::new(greeting_sub)
+                                .font(font_medium(14.5))
+                                .color(BRAND_MUTED),
+                        );
+                    });
+                });
+        });
+        ui.add_space(12.0);
+
+        // 2. Grid 4 Kartu Menu Utama.
+        let card_h = 200.0;
+        let (t1, d1, b1) = if is_id {
+            (
+                "DAFTAR HARI INI",
+                "Khusus Pasien Umum\n(Pasien Baru & Pasien Lama)",
+                "MULAI DAFTAR",
+            )
+        } else {
+            (
+                "REGISTER TODAY",
+                "General Patients Only\n(New & Returning Patients)",
+                "START REGISTRATION",
+            )
+        };
+        let (t2, d2, b2) = if is_id {
+            (
+                "CHECK-IN PASIEN UMUM",
+                "Konfirmasi Kedatangan &\nCetak Nomor Antrean",
+                "CHECK-IN SEKARANG",
+            )
+        } else {
+            (
+                "GENERAL CHECK-IN",
+                "Confirm Arrival &\nPrint Queue Number",
+                "CHECK-IN NOW",
+            )
+        };
+        let (t3, d3, b3) = if is_id {
+            (
+                "CHECK-IN MOBILE JKN / BOOKING",
+                "Scan QR Code Booking atau\nInput Kode Referensi",
+                "SCAN QR / CHECK-IN",
+            )
+        } else {
+            (
+                "MOBILE JKN / BOOKING CHECK-IN",
+                "Scan Booking QR Code or\nEnter Reference Code",
+                "SCAN QR / CHECK-IN",
+            )
+        };
+        let (t4, d4, b4) = if is_id {
+            (
+                "CETAK ULANG BUKTI & ANTREAN",
+                "Cetak Ulang Bukti Registrasi &\nTiket Antrean",
+                "CETAK SEKARANG",
+            )
+        } else {
+            (
+                "REPRINT RECEIPT & QUEUE",
+                "Reprint Registration Proof &\nQueue Ticket",
+                "PRINT NOW",
+            )
+        };
+
         let mut daftar_clicked = false;
         let mut checkin_umum_clicked = false;
         let mut checkin_bpjs_clicked = false;
-        let mut cek_clicked = false;
-        ui.horizontal(|ui| {
-            ui.add_space(row_padding);
-            daftar_clicked = menu_card(
-                ui,
-                width,
-                "1. Daftar Hari Ini",
-                "Khusus pasien umum\nDaftar kunjungan hari ini",
-                CARD_GENERAL,
-                BRAND_EMERALD,
-            );
-            ui.add_space(16.0);
-            checkin_umum_clicked = menu_card(
-                ui,
-                width,
-                "2. Check-in Pasien Umum",
-                "Check-in kunjungan umum Anda",
-                CARD_CHECKIN,
-                BRAND_TEAL,
-            );
+        let mut reprint_clicked = false;
+
+        // Animasi Shine Effect bergantian antar 4 kartu (siklus 6.4 detik).
+        let now = ui.input(|i| i.time) as f32;
+        let slot_secs = 1.6_f32;
+        let sweep_secs = 0.9_f32;
+        let cycle_secs = slot_secs * 4.0;
+        let card_shine = |index: usize| -> Option<f32> {
+            let phase = (now % cycle_secs) - index as f32 * slot_secs;
+            if (0.0..sweep_secs).contains(&phase) {
+                Some(phase / sweep_secs)
+            } else {
+                None
+            }
+        };
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(16));
+
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.add_space(row_padding);
+                daftar_clicked = menu_card(
+                    ui,
+                    width,
+                    card_h,
+                    self.textures.as_ref().map(|t| &t.card_daftar),
+                    t1,
+                    d1,
+                    b1,
+                    BRAND_EMERALD,
+                    card_shine(0),
+                );
+                ui.add_space(card_gap_x);
+                checkin_umum_clicked = menu_card(
+                    ui,
+                    width,
+                    card_h,
+                    self.textures.as_ref().map(|t| &t.card_checkin_umum),
+                    t2,
+                    d2,
+                    b2,
+                    BRAND_TEAL,
+                    card_shine(1),
+                );
+            });
+            ui.add_space(card_gap_y);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.add_space(row_padding);
+                checkin_bpjs_clicked = menu_card(
+                    ui,
+                    width,
+                    card_h,
+                    self.textures.as_ref().map(|t| &t.card_mobile_jkn),
+                    t3,
+                    d3,
+                    b3,
+                    BRAND_NAVY,
+                    card_shine(2),
+                );
+                ui.add_space(card_gap_x);
+                reprint_clicked = menu_card(
+                    ui,
+                    width,
+                    card_h,
+                    self.textures.as_ref().map(|t| &t.card_cetak_ulang),
+                    t4,
+                    d4,
+                    b4,
+                    BRAND_GOLD,
+                    card_shine(3),
+                );
+            });
         });
-        ui.add_space(16.0);
+
+        ui.add_space(12.0);
+
+        // 3. Banner Instruksi Scanner.
+        let scanner_text = if is_id {
+            "Tempatkan Barcode / QR Code / e-KTP pada scanner di bawah layar"
+        } else {
+            "Place your Barcode / QR Code / e-KTP on the scanner below the screen"
+        };
         ui.horizontal(|ui| {
             ui.add_space(row_padding);
-            checkin_bpjs_clicked = menu_card(
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 236))
+                .stroke(egui::Stroke::new(1.2_f32, BRAND_BORDER))
+                .corner_radius(14.0)
+                .inner_margin(egui::Margin::symmetric(20, 8))
+                .show(ui, |ui| {
+                    ui.set_width(container_w - 40.0);
+                    ui.horizontal(|ui| {
+                        let inner_total = (container_w - 40.0).max(0.0);
+                        let text_w = ui.fonts(|f| {
+                            f.layout_no_wrap(
+                                scanner_text.to_owned(),
+                                font_bold(15.0),
+                                BRAND_NAVY,
+                            )
+                            .size()
+                            .x
+                        });
+                        let icon_w = if self.textures.is_some() { 44.0 } else { 0.0 };
+                        ui.add_space(((inner_total - (icon_w + text_w)) / 2.0).max(0.0));
+                        if let Some(textures) = &self.textures {
+                            ui.add(egui::Image::new((
+                                textures.scanner.id(),
+                                egui::vec2(34.0, 34.0),
+                            )));
+                            ui.add_space(10.0);
+                        }
+                        ui.label(
+                            egui::RichText::new(scanner_text)
+                                .font(font_bold(15.0))
+                                .color(BRAND_NAVY),
+                        );
+                    });
+                });
+        });
+
+        ui.add_space(10.0);
+
+        // 4. 3 Kartu Cepat Sejajar.
+        let quick_gap = 12.0;
+        let quick_w = ((container_w - quick_gap * 2.0) / 3.0).max(160.0);
+        let (q1, q2, q3) = if is_id {
+            (
+                "JADWAL DOKTER\nHARI INI",
+                "INFORMASI\nKAMAR",
+                "BANTUAN\nPETUGAS",
+            )
+        } else {
+            (
+                "TODAY'S DOCTOR\nSCHEDULE",
+                "ROOM\nAVAILABILITY",
+                "STAFF\nASSISTANCE",
+            )
+        };
+        let mut jadwal_clicked = false;
+        let mut kamar_clicked = false;
+        let mut bantuan_clicked = false;
+
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.add_space(row_padding);
+            jadwal_clicked = quick_info_card(
                 ui,
-                width,
-                "3. Check-in Pasien BPJS",
-                "BPJS/JKN dengan verifikasi wajah",
-                CARD_BPJS,
-                BRAND_NAVY,
+                quick_w,
+                self.textures.as_ref().map(|t| &t.info_jadwal),
+                q1,
             );
-            ui.add_space(16.0);
-            cek_clicked = menu_card(
+            ui.add_space(quick_gap);
+            kamar_clicked = quick_info_card(
                 ui,
-                width,
-                "4. Cek Nomor Urut Poliklinik",
-                "Lihat nomor urut poli Anda",
-                CARD_QUEUE,
-                BRAND_GOLD,
+                quick_w,
+                self.textures.as_ref().map(|t| &t.info_kamar),
+                q2,
+            );
+            ui.add_space(quick_gap);
+            bantuan_clicked = quick_info_card(
+                ui,
+                quick_w,
+                self.textures.as_ref().map(|t| &t.info_bantuan),
+                q3,
             );
         });
 
@@ -1042,71 +2119,159 @@ impl ApmApp {
             self.choose_coverage(CoverageType::General, FlowKind::CheckinGeneral);
         } else if checkin_bpjs_clicked {
             self.choose_coverage(CoverageType::Bpjs, FlowKind::CheckinBpjs);
-        } else if cek_clicked {
+        } else if reprint_clicked {
             self.flow = FlowKind::CekNomorUrut;
             self.queue_number.clear();
             self.queue_checked = false;
             self.validation_error = None;
             self.focus_input = true;
             self.screen = Screen::CheckQueue;
+        } else if jadwal_clicked {
+            self.screen = Screen::InfoOverlay(InfoTopic::DoctorSchedule);
+        } else if kamar_clicked {
+            self.screen = Screen::InfoOverlay(InfoTopic::RoomAvailability);
+        } else if bantuan_clicked {
+            self.screen = Screen::InfoOverlay(InfoTopic::StaffAssistance);
         }
+    }
+
+    fn show_content_card(&self, ui: &mut egui::Ui, max_width: f32, add_contents: impl FnOnce(&mut egui::Ui)) {
+        let card_w = max_width.min(ui.available_width() - 32.0);
+        let pad = ((ui.available_width() - card_w) / 2.0).max(0.0);
+        ui.horizontal(|ui| {
+            ui.add_space(pad);
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 245))
+                .stroke(egui::Stroke::new(1.2_f32, BRAND_BORDER))
+                .corner_radius(18.0)
+                .inner_margin(egui::Margin::symmetric(28, 22))
+                .show(ui, |ui| {
+                    ui.set_width(card_w - 56.0);
+                    ui.vertical_centered(add_contents);
+                });
+        });
     }
 
     fn show_check_queue(&mut self, ui: &mut egui::Ui) {
         self.show_stepper(ui);
-        ui.heading("Cek Nomor Urut Poli");
-        ui.add_space(10.0);
-        ui.label("Masukkan nomor urut poli / nomor rekam medis:");
-        ui.add_space(12.0);
-        let (input_changed, keypad_changed, submitted_by_scan) = ui
-            .horizontal_top(|ui| {
-                let row_width = 360.0 + 28.0 + 56.0 * 3.0 + 6.0 * 2.0;
-                ui.add_space(((ui.available_width() - row_width) / 2.0).max(0.0));
-                let queue_input = ui.add_sized(
-                    [360.0, 48.0],
-                    egui::TextEdit::singleline(&mut self.queue_number)
-                        .vertical_align(egui::Align::Center)
-                        .hint_text("Masukkan nomor urut poli Anda"),
-                );
-                if self.focus_input {
-                    queue_input.request_focus();
-                    self.focus_input = false;
-                }
-                let input_changed = queue_input.changed();
-                let submitted_by_scan = queue_input.lost_focus()
-                    && ui.input(|input| input.key_pressed(egui::Key::Enter));
-                ui.add_space(28.0);
-                let keypad_changed = numeric_keypad(ui, &mut self.queue_number);
-                (input_changed, keypad_changed, submitted_by_scan)
-            })
-            .inner;
+        let is_id = self.language == Language::Id;
+        let title = if is_id {
+            "Cetak Ulang Bukti & Nomor Antrean"
+        } else {
+            "Reprint Receipt & Queue Number"
+        };
+        let prompt = if is_id {
+            "Masukkan nomor urut poli / nomor rekam medis:"
+        } else {
+            "Enter queue number / medical record number:"
+        };
+        let hint = if is_id {
+            "Masukkan nomor urut / No. RM Anda"
+        } else {
+            "Enter queue / MR number"
+        };
+        let submit_label = if is_id {
+            "Cek / Cetak"
+        } else {
+            "Check / Print"
+        };
+
+        let mut input_changed = false;
+        let mut keypad_changed = false;
+        let mut submitted_by_scan = false;
+        let mut back_clicked = false;
+        let mut cek_clicked = false;
+
+        let card_w = 840.0_f32.min(ui.available_width() - 32.0);
+        let pad = ((ui.available_width() - card_w) / 2.0).max(0.0);
+        ui.horizontal(|ui| {
+            ui.add_space(pad);
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 245))
+                .stroke(egui::Stroke::new(1.2_f32, BRAND_BORDER))
+                .corner_radius(18.0)
+                .inner_margin(egui::Margin::symmetric(28, 22))
+                .show(ui, |ui| {
+                    ui.set_width(card_w - 56.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(egui::RichText::new(title).font(font_bold(26.0)).color(BRAND_NAVY));
+                        ui.add_space(6.0);
+                        ui.label(egui::RichText::new(prompt).font(font_medium(17.0)).color(BRAND_MUTED));
+                        ui.add_space(16.0);
+
+                        let row_width = 400.0 + 28.0 + 70.0 * 3.0 + 8.0 * 2.0;
+                        let (ic, kc, sc) = ui
+                            .horizontal_top(|ui| {
+                                ui.add_space(((ui.available_width() - row_width) / 2.0).max(0.0));
+                                let (ic, sc) = ui
+                                    .vertical(|ui| {
+                                        ui.set_width(400.0);
+                                        if let Some(textures) = &self.textures {
+                                            ui.add(egui::Image::new((
+                                                textures.card_cetak_ulang.id(),
+                                                egui::vec2(64.0, 64.0),
+                                            )));
+                                            ui.add_space(10.0);
+                                        }
+                                        let should_focus = std::mem::take(&mut self.focus_input);
+                                        let (ic, sc) = styled_text_input(
+                                            ui,
+                                            &mut self.queue_number,
+                                            400.0,
+                                            hint,
+                                            should_focus,
+                                        );
+                                        ui.add_space(10.0);
+                                        ui.label(
+                                            egui::RichText::new(
+                                                "Ketik melalui keyboard/numpad atau pindai kode.",
+                                            )
+                                            .font(font_medium(14.0))
+                                            .color(BRAND_MUTED),
+                                        );
+                                        (ic, sc)
+                                    })
+                                    .inner;
+                                ui.add_space(28.0);
+                                let kc = numeric_keypad(ui, &mut self.queue_number);
+                                (ic, kc, sc)
+                            })
+                            .inner;
+                        input_changed = ic;
+                        keypad_changed = kc;
+                        submitted_by_scan = sc;
+
+                        if let Some(message) = &self.validation_error {
+                            ui.add_space(10.0);
+                            ui.colored_label(BRAND_RED, message);
+                        }
+                        if self.queue_checked {
+                            ui.add_space(10.0);
+                            ui.label(
+                                egui::RichText::new(
+                                    "Pencarian nomor urut belum terhubung ke SIMRS. Silakan tanya ke petugas untuk nomor urut Anda.",
+                                )
+                                .font(font_medium(15.5))
+                                .color(BRAND_NAVY),
+                            );
+                        }
+                        ui.add_space(20.0);
+                        let (bc, cc) = navigation_bar(
+                            ui,
+                            self.language,
+                            Some(submit_label),
+                            !self.queue_number.trim().is_empty(),
+                        );
+                        back_clicked = bc;
+                        cek_clicked = cc;
+                    });
+                });
+        });
+
         if input_changed || keypad_changed {
             self.validation_error = None;
             self.queue_checked = false;
         }
-        ui.add_space(16.0);
-        ui.label(
-            egui::RichText::new("Ketik atau pindai nomor, lalu pilih tombol di bawah.")
-                .font(font_medium(16.0))
-                .color(BRAND_MUTED),
-        );
-
-        if let Some(message) = &self.validation_error {
-            ui.add_space(8.0);
-            ui.colored_label(egui::Color32::RED, message);
-        }
-        if self.queue_checked {
-            ui.add_space(10.0);
-            ui.label(
-                "Pencarian nomor urut belum terhubung ke SIMRS. Silakan tanya ke petugas untuk nomor urut Anda.",
-            );
-        }
-        ui.add_space(24.0);
-        let (back_clicked, cek_clicked) = navigation_buttons(
-            ui,
-            "Cek Nomor Urut  >",
-            !self.queue_number.trim().is_empty(),
-        );
         if back_clicked {
             self.return_to_welcome();
         }
@@ -1122,74 +2287,133 @@ impl ApmApp {
         };
 
         self.show_stepper(ui);
-        // Identitas ditampilkan apa adanya agar dapat diperiksa sebelum dikirim.
         let is_bpjs = coverage == CoverageType::Bpjs;
+        let is_id = self.language == Language::Id;
         let hint = if is_bpjs {
-            "Masukkan No. Kartu BPJS / NIK di sini"
+            if is_id {
+                "No. Kartu BPJS / NIK"
+            } else {
+                "BPJS Card No. / NIK"
+            }
+        } else if is_id {
+            "Masukkan NIK / No. RM"
         } else {
-            "Masukkan data uji saja"
+            "Enter NIK / Medical Record No."
         };
-        let (input_changed, keypad_changed, scanner_submitted) = ui
-            .horizontal_top(|ui| {
-                let row_width = 440.0 + 28.0 + 56.0 * 3.0 + 6.0 * 2.0;
-                ui.add_space(((ui.available_width() - row_width) / 2.0).max(0.0));
-                let (input_changed, scanner_submitted) = ui
-                    .vertical(|ui| {
-                        ui.set_width(440.0);
-                        ui.label(format!("Jalur: {}", coverage.label()));
-                        ui.add_space(12.0);
-                        ui.label(coverage.identifier_label());
-                        ui.add_space(10.0);
-                        let identifier_input = ui.add_sized(
-                            [440.0, 48.0],
-                            egui::TextEdit::singleline(&mut self.patient_identifier)
-                                .vertical_align(egui::Align::Center)
-                                .hint_text(hint),
-                        );
-                        if self.focus_input {
-                            identifier_input.request_focus();
-                            self.focus_input = false;
+        let submit_label = if is_id {
+            "Lanjutkan"
+        } else {
+            "Continue"
+        };
+
+        let mut input_changed = false;
+        let mut keypad_changed = false;
+        let mut scanner_submitted = false;
+        let mut back_clicked = false;
+        let mut submit_clicked = false;
+
+        let card_w = 880.0_f32.min(ui.available_width() - 32.0);
+        let pad = ((ui.available_width() - card_w) / 2.0).max(0.0);
+        ui.horizontal(|ui| {
+            ui.add_space(pad);
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 245))
+                .stroke(egui::Stroke::new(1.2_f32, BRAND_BORDER))
+                .corner_radius(18.0)
+                .inner_margin(egui::Margin::symmetric(28, 22))
+                .show(ui, |ui| {
+                    ui.set_width(card_w - 56.0);
+                    ui.vertical_centered(|ui| {
+                        let row_width = 440.0 + 28.0 + 70.0 * 3.0 + 8.0 * 2.0;
+                        let (ic, kc, sc) = ui
+                            .horizontal_top(|ui| {
+                                ui.add_space(((ui.available_width() - row_width) / 2.0).max(0.0));
+                                let (ic, sc) = ui
+                                    .vertical(|ui| {
+                                        ui.set_width(440.0);
+                                        ui.horizontal(|ui| {
+                                            if let Some(textures) = &self.textures {
+                                                let tex = if is_bpjs {
+                                                    &textures.icon_bpjs
+                                                } else {
+                                                    &textures.icon_ktp
+                                                };
+                                                ui.add(egui::Image::new((
+                                                    tex.id(),
+                                                    egui::vec2(52.0, 52.0),
+                                                )));
+                                                ui.add_space(8.0);
+                                            }
+                                            ui.vertical(|ui| {
+                                                ui.label(
+                                                    egui::RichText::new(format!(
+                                                        "Jalur: {}",
+                                                        coverage.label()
+                                                    ))
+                                                    .font(font_bold(22.0))
+                                                    .color(BRAND_NAVY),
+                                                );
+                                                ui.label(
+                                                    egui::RichText::new(coverage.identifier_label())
+                                                        .font(font_medium(15.0))
+                                                        .color(BRAND_MUTED),
+                                                );
+                                            });
+                                        });
+                                        ui.add_space(16.0);
+                                        let should_focus = std::mem::take(&mut self.focus_input);
+                                        let (ic, sc) = styled_text_input(
+                                            ui,
+                                            &mut self.patient_identifier,
+                                            440.0,
+                                            hint,
+                                            should_focus,
+                                        );
+                                        ui.add_space(10.0);
+                                        ui.label(
+                                            egui::RichText::new(if is_bpjs {
+                                                "Pindai kartu BPJS / e-KTP atau ketik nomornya, lalu lanjutkan."
+                                            } else {
+                                                "Ketik atau pindai NIK / No. Rekam Medis Anda, lalu lanjutkan."
+                                            })
+                                            .font(font_medium(14.0))
+                                            .color(BRAND_MUTED),
+                                        );
+                                        (ic, sc)
+                                    })
+                                    .inner;
+                                ui.add_space(28.0);
+                                let kc = numeric_keypad(ui, &mut self.patient_identifier);
+                                (ic, kc, sc)
+                            })
+                            .inner;
+                        input_changed = ic;
+                        keypad_changed = kc;
+                        scanner_submitted = sc;
+
+                        if let Some(message) = &self.validation_error {
+                            ui.add_space(10.0);
+                            ui.colored_label(BRAND_RED, message);
                         }
-                        let input_changed = identifier_input.changed();
-                        let scanner_submitted = identifier_input.lost_focus()
-                            && ui.input(|input| input.key_pressed(egui::Key::Enter));
-                        (input_changed, scanner_submitted)
-                    })
-                    .inner;
-                ui.add_space(28.0);
-                let keypad_changed = numeric_keypad(ui, &mut self.patient_identifier);
-                (input_changed, keypad_changed, scanner_submitted)
-            })
-            .inner;
+                        ui.add_space(20.0);
+                        let (bc, sc_btn) = navigation_bar(
+                            ui,
+                            self.language,
+                            Some(submit_label),
+                            !self.patient_identifier.trim().is_empty(),
+                        );
+                        back_clicked = bc;
+                        submit_clicked = sc_btn;
+                    });
+                });
+        });
+
         if input_changed || keypad_changed {
             self.validation_error = None;
         }
-        ui.add_space(16.0);
-        ui.label(
-            egui::RichText::new(if is_bpjs {
-                "Pindai kartu BPJS atau ketik nomornya, lalu lanjutkan."
-            } else {
-                "Ketik atau pindai identitas Anda, lalu lanjutkan."
-            })
-            .font(font_medium(16.0))
-            .color(BRAND_MUTED),
-        );
-
-        if let Some(message) = &self.validation_error {
-            ui.add_space(8.0);
-            ui.colored_label(egui::Color32::RED, message);
-        }
-
-        ui.add_space(24.0);
-        let (back_clicked, submit_clicked) = navigation_buttons(
-            ui,
-            "Lanjutkan  >",
-            !self.patient_identifier.trim().is_empty(),
-        );
         if back_clicked {
             self.return_to_welcome();
         }
-
         if scanner_submitted || submit_clicked {
             self.submit_identifier();
         }
@@ -1199,9 +2423,9 @@ impl ApmApp {
         self.show_stepper(ui);
         egui::Frame::new()
             .fill(BRAND_WHITE)
-            .stroke(egui::Stroke::new(1.0_f32, BRAND_BORDER))
+            .stroke(egui::Stroke::new(1.2_f32, BRAND_BORDER))
             .corner_radius(14.0)
-            .inner_margin(egui::Margin::symmetric(24, 16))
+            .inner_margin(egui::Margin::symmetric(24, 14))
             .show(ui, |ui| {
                 ui.set_max_width(1180.0);
                 ui.vertical_centered(|ui| {
@@ -1210,23 +2434,20 @@ impl ApmApp {
                             .font(font_bold(20.0))
                             .color(BRAND_RED),
                     );
-                    ui.add_space(8.0);
+                    ui.add_space(6.0);
                     ui.spinner();
                     ui.add_space(4.0);
                     ui.label(
                         egui::RichText::new(self.process_step.as_str())
-                            .font(font_bold(22.0))
+                            .font(font_bold(21.0))
                             .color(BRAND_RED),
                     );
                 });
             });
         ui.add_space(12.0);
 
-        // Area embed Frista: lebar mengikuti ruang tersedia (maksimum
-        // ukuran asli Frista), tinggi menjaga rasio 1180:540. Pada
-        // layar sempit jendela APM dimaksimalkan agar Frista muat.
         let available = ui.available_width();
-        if available < 1220.0 && !self.maximized_by_embed {
+        if available < 1220.0 && !self.maximized_by_embed && !self.is_fullscreen {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::Maximized(true));
             self.maximized_by_embed = true;
@@ -1261,46 +2482,156 @@ impl ApmApp {
 
     fn show_success(&mut self, ui: &mut egui::Ui) {
         self.show_stepper(ui);
-        ui.heading(
-            egui::RichText::new("Selamat!")
-                .font(font_bold(44.0))
-                .color(BRAND_EMERALD),
-        );
-        ui.add_space(12.0);
-        ui.label(
-            egui::RichText::new("Anda berhasil terdaftar.")
-                .font(font_bold(28.0)),
-        );
-        ui.add_space(10.0);
-        ui.label("Verifikasi wajah berhasil. Terima kasih sudah menggunakan layanan pendaftaran mandiri.");
-        ui.label("Silakan menemui petugas bila membutuhkan bantuan.");
-        ui.add_space(20.0);
-
-        if ui
-            .add_sized([280.0, 52.0], egui::Button::new("Selesai"))
-            .clicked()
-        {
+        let mut go_home = false;
+        self.show_content_card(ui, 680.0, |ui| {
+            if let Some(textures) = &self.textures {
+                ui.add(egui::Image::new((
+                    textures.icon_tiket.id(),
+                    egui::vec2(96.0, 96.0),
+                )));
+                ui.add_space(10.0);
+            }
+            ui.heading(
+                egui::RichText::new("Selamat!")
+                    .font(font_bold(40.0))
+                    .color(BRAND_EMERALD),
+            );
+            ui.add_space(8.0);
+            ui.label(
+                egui::RichText::new("Anda berhasil terdaftar.")
+                    .font(font_bold(26.0))
+                    .color(BRAND_NAVY),
+            );
+            ui.add_space(10.0);
+            ui.label(
+                egui::RichText::new(
+                    "Verifikasi wajah berhasil. Terima kasih sudah menggunakan layanan pendaftaran mandiri RSIA Al-Islam.",
+                )
+                .font(font_medium(16.0))
+                .color(BRAND_MUTED),
+            );
+            ui.add_space(22.0);
+            go_home = icon_nav_button(
+                ui,
+                260.0,
+                56.0,
+                self.textures
+                    .as_ref()
+                    .map_or(NavButtonIcon::None, |t| NavButtonIcon::Texture(&t.icon_beranda)),
+                "Selesai / Beranda",
+                BRAND_EMERALD,
+                BRAND_EMERALD,
+                BRAND_WHITE,
+                true,
+            );
+        });
+        if go_home {
             self.return_to_welcome();
         }
     }
 
     fn show_integration_status(&mut self, ui: &mut egui::Ui) {
         self.show_stepper(ui);
-        if let Some(message) = &self.status_message {
-            ui.heading("Status Frista");
-            ui.add_space(8.0);
-            ui.label(message.as_str());
-        } else {
-            ui.heading("Integrasi belum dikonfigurasi");
-            ui.add_space(8.0);
-            ui.label(
-                "Tidak ada data yang dikirim dan tidak ada pendaftaran atau nomor antrean yang dibuat.",
-            );
-            ui.label("Silakan minta bantuan petugas.");
+        let mut back_clicked = false;
+        self.show_content_card(ui, 720.0, |ui| {
+            if let Some(message) = &self.status_message {
+                ui.label(
+                    egui::RichText::new("Status Frista")
+                        .font(font_bold(28.0))
+                        .color(BRAND_RED),
+                );
+                ui.add_space(10.0);
+                ui.label(egui::RichText::new(message.as_str()).font(font_medium(17.0)));
+            } else {
+                ui.label(
+                    egui::RichText::new("Integrasi belum dikonfigurasi")
+                        .font(font_bold(28.0))
+                        .color(BRAND_NAVY),
+                );
+                ui.add_space(10.0);
+                ui.label(
+                    egui::RichText::new(
+                        "Tidak ada data yang dikirim dan tidak ada pendaftaran atau nomor antrean yang dibuat. Silakan minta bantuan petugas.",
+                    )
+                    .font(font_medium(16.0))
+                    .color(BRAND_MUTED),
+                );
+            }
+            ui.add_space(22.0);
+            let (bc, _) = navigation_bar(ui, self.language, None, false);
+            back_clicked = bc;
+        });
+        if back_clicked {
+            self.return_to_welcome();
         }
-        ui.add_space(16.0);
+    }
 
-        if ui.button("Kembali ke awal").clicked() {
+    fn show_info_overlay(&mut self, ui: &mut egui::Ui, topic: InfoTopic) {
+        let is_id = self.language == Language::Id;
+        let (title, body, icon) = match topic {
+            InfoTopic::DoctorSchedule => (
+                if is_id {
+                    "Jadwal Dokter Hari Ini"
+                } else {
+                    "Today's Doctor Schedule"
+                },
+                if is_id {
+                    "Data jadwal praktik dokter hari ini akan tampil di sini setelah terhubung dengan SIMRS. Untuk informasi sementara, silakan hubungi meja informasi."
+                } else {
+                    "Today's doctor schedule will appear here once connected to SIMRS. Please ask the information desk for assistance."
+                },
+                self.textures.as_ref().map(|t| &t.info_jadwal),
+            ),
+            InfoTopic::RoomAvailability => (
+                if is_id {
+                    "Informasi Kamar"
+                } else {
+                    "Room Availability"
+                },
+                if is_id {
+                    "Informasi ketersediaan kamar rawat inap akan tampil di sini setelah terhubung dengan SIMRS. Silakan hubungi petugas pendaftaran untuk cek kamar."
+                } else {
+                    "Inpatient room availability will appear here once connected to SIMRS. Please contact the registration desk."
+                },
+                self.textures.as_ref().map(|t| &t.info_kamar),
+            ),
+            InfoTopic::StaffAssistance => (
+                if is_id {
+                    "Bantuan Petugas"
+                } else {
+                    "Staff Assistance"
+                },
+                if is_id {
+                    "Apabila Anda membutuhkan bantuan saat menggunakan Anjungan Pendaftaran Mandiri, silakan menuju loket pendaftaran atau panggil petugas terdekat."
+                } else {
+                    "If you need assistance using the Self-Service Registration Kiosk, please approach the registration counter or call the nearest staff member."
+                },
+                self.textures.as_ref().map(|t| &t.info_bantuan),
+            ),
+        };
+
+        let mut back_clicked = false;
+        self.show_content_card(ui, 720.0, |ui| {
+            if let Some(tex) = icon {
+                ui.add(egui::Image::new((tex.id(), egui::vec2(72.0, 72.0))));
+                ui.add_space(10.0);
+            }
+            ui.label(
+                egui::RichText::new(title)
+                    .font(font_bold(28.0))
+                    .color(BRAND_NAVY),
+            );
+            ui.add_space(10.0);
+            ui.label(
+                egui::RichText::new(body)
+                    .font(font_medium(16.5))
+                    .color(BRAND_MUTED),
+            );
+            ui.add_space(22.0);
+            let (bc, _) = navigation_bar(ui, self.language, None, false);
+            back_clicked = bc;
+        });
+        if back_clicked {
             self.return_to_welcome();
         }
     }
@@ -1317,7 +2648,8 @@ fn validate_identifier(identifier: &str) -> Result<(), &'static str> {
 #[cfg(test)]
 mod tests {
     use super::{
-        ApmApp, CoverageType, FlowKind, Screen, card_width, stepper_state, validate_identifier,
+        ApmApp, CoverageType, FlowKind, Language, Screen, card_width, format_wib_datetime,
+        stepper_state, validate_identifier,
     };
 
     #[test]
@@ -1397,6 +2729,18 @@ mod tests {
     }
 
     #[test]
+    fn formats_wib_datetime_correctly() {
+        // 2026-12-24 01:15:00 UTC == 2026-12-24 08:15 WIB (Kamis / Thursday)
+        let (time_id, date_id) = format_wib_datetime(1_798_074_900, Language::Id);
+        assert_eq!(time_id, "08:15 WIB");
+        assert_eq!(date_id, "Kamis, 24 Desember 2026");
+
+        let (time_en, date_en) = format_wib_datetime(1_798_074_900, Language::En);
+        assert_eq!(time_en, "08:15 WIB");
+        assert_eq!(date_en, "Thursday, 24 December 2026");
+    }
+
+    #[test]
     fn check_queue_requires_a_number() {
         let mut app = ApmApp {
             screen: Screen::CheckQueue,
@@ -1422,8 +2766,8 @@ mod tests {
 
     fn bpjs_app(identifier: &str) -> ApmApp {
         ApmApp {
-            brand_logo: None,
-            background_image: None,
+            textures: None,
+            language: Language::Id,
             screen: Screen::Identify,
             coverage: Some(CoverageType::Bpjs),
             patient_identifier: identifier.to_owned(),
@@ -1436,6 +2780,7 @@ mod tests {
             queue_number: String::new(),
             queue_checked: false,
             maximized_by_embed: false,
+            is_fullscreen: false,
             focus_input: false,
         }
     }
@@ -1498,8 +2843,8 @@ mod tests {
     #[test]
     fn non_bpjs_submission_never_touches_frista() {
         let mut app = ApmApp {
-            brand_logo: None,
-            background_image: None,
+            textures: None,
+            language: Language::Id,
             screen: Screen::Identify,
             coverage: Some(CoverageType::General),
             patient_identifier: "TEST-ID-123".to_owned(),
@@ -1512,6 +2857,7 @@ mod tests {
             queue_number: String::new(),
             queue_checked: false,
             maximized_by_embed: false,
+            is_fullscreen: false,
             focus_input: false,
         };
 
