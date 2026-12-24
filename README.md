@@ -1,0 +1,48 @@
+# APM Kiosk
+
+Prototype aplikasi native Windows menggunakan Rust dan egui, mengikuti [PRD APM](./PRD_APM.md).
+
+## Status MVP
+
+- Memiliki layar awal dengan 4 card menu terpusat dalam susunan **2 card di atas dan 2 card di bawah**: **1. Daftar Hari Ini** (khusus pasien umum), **2. Check-in Pasien Umum**, **3. Check-in Pasien BPJS**, **4. Cek Nomor Urut Poliklinik**. Area embed Frista mengikuti lebar jendela (jendela dimaksimalkan otomatis bila terlalu sempit). Tema terang dengan palet proposal: Emerald `#0D6E3F`, Digital Teal `#009688`, Tech Navy `#0F2537`, dan putih; tipografi besar, latar lembut, dan status langkah memakai warna brand.
+- Setiap alur memiliki **stepper pola Title & Status** (indikator lingkaran bernomor/centang + judul + status Selesai/Berlangsung/Belum mulai, terhubung garis pemisah). Alur check-in BPJS: pengguna memasukkan No. Kartu BPJS/NIK manual (terlihat, minimal 13 digit) → menekan **Lanjutkan** → otomatisasi Frista berjalan di thread latar dengan layar arahan "Tahan posisi wajah Anda di depan kamera sampai kotak biru muncul pada wajah Anda" beserta langkah prosesnya (jendela Frista tertanam di dalam APM dan disembunyikan lagi setelah selesai) → berhasil menampilkan layar **"Selamat! Anda berhasil terdaftar."**
+- Belum terhubung ke API SIMRS atau asuransi. Pada Frista 3.0.1 yang sudah login (login manual atau `--frista-login`), nomor diteruskan ke kolom No. BPJS/NIK, tombol "Ambil Foto" ditekan saat wajah terdeteksi dalam kotak biru, lalu tombol "Cari" ditekan sampai pop-up sukses terdeteksi. Nomor antrean/bukti dari SIMRS belum dibuat.
+- Tidak mengirim atau menulis identitas ke disk dan tidak membuat nomor antrean; input hanya berada sementara di memori aplikasi dan diteruskan ke kolom Frista pada jalur BPJS.
+- Kolom identitas dan nomor antrean menampilkan nilai apa adanya (tidak disamarkan) agar dapat diperiksa; gunakan data uji saja. Jarak antara kolom input dan keypad angka dibuat lebih renggang.
+- Gunakan data uji saja. Jangan masukkan data pasien nyata.
+- Input menerima scanner USB keyboard-wedge yang mengakhiri hasil scan dengan Enter.
+- Tombol navigasi besar dan konsisten: **Kembali ke menu** sebagai aksi sekunder dan aksi utama berpanah sebagai tombol primer; tombol primer aktif setelah input tersedia.
+- Footer tetap berada di bawah semua layar dan menampilkan logo YRSI KSWI Jabar — Software House, Tim Pengembangan Teknologi Informasi, hak cipta © 2026, serta keterangan penggunaan internal sesuai proposal.
+
+## Menjalankan
+
+Pastikan Rust stable dan Cargo tersedia, lalu jalankan:
+
+```powershell
+cargo run
+```
+
+Uji pengisian Frista secara langsung (Frista harus sudah terbuka dan login di layar pengisian No. BPJS):
+
+```powershell
+cargo run -- --frista-login
+cargo run -- --fill-frista 1234567890123
+cargo run -- --fill-frista-capture 1234567890123
+cargo run -- --check-frista-button
+```
+
+Perintah `--frista-login` membuka Frista bila belum berjalan (path bawaan mesin uji, dapat dioverride dengan env `FRISTA_EXE_PATH`), mengisi username/password dari `.env` (`USERNAME_FRISTA`/`PASSWORD_FRISTA`, file ini sudah masuk `.gitignore`), menekan tombol Login, dan memverifikasi keberhasilan dari munculnya layar No. BPJS. Nilai placeholder `.env` akan ditolak Frista dengan benar. Untuk produksi, kredensial harus dipindah ke Windows Credential Manager sesuai PRD — file `.env` hanya untuk *prototype*/mesin uji terkelola.
+
+Perintah `--fill-frista-capture` menekan tombol "Ambil Foto" sehingga Frista benar-benar mengambil foto wajah dan mengirimkannya untuk pencocokan — hanya gunakan dengan data uji yang diotorisasi pada perangkat uji.
+
+Jalankan pengujian:
+
+```powershell
+cargo test
+```
+
+## Integrasi berikutnya
+
+Spesifikasi API belum tersedia. Untuk prototype/mesin uji, login Frista 3.0.1 dapat dilakukan lewat `--frista-login` dengan kredensial dari `.env` yang di-*gitignore* (tidak pernah dicetak ke log). Sebelum produksi, kredensial akun layanan wajib dipindah ke Windows Credential Manager/secret store yang disetujui sesuai PRD, dan dukungan otomasi GUI dari vendor tetap perlu dikonfirmasi. Jangan menaruh username/password pada source code atau log.
+
+Pengisian pasca-login diimplementasikan di `src/frista.rs` khusus Frista 3.0.1: kolom No. BPJS adalah jendela `TkChild` tanpa pola UI Automation, jadi otomasi menemukan HWND kolom dan tombol secara spesifik, memverifikasi titik klik berada di atas kontrol tujuan, Frista menjadi jendela aktif, dan fokus keyboard berada pada kolom (Tk menempatkannya di wadah induk kolom) sebelum mengetik. Status tombol "Ambil Foto" tidak terekspos melalui Win32/UIA; tombol dianggap aktif hanya bila teksnya berubah menjadi putih (terdeteksi melalui sampling piksel GDI), lalu klik diverifikasi dengan cara yang sama. Bila verifikasi atau batas tunggu gagal, tidak ada ketikan/klik dan petugas menangani secara manual. Nomor dan data wajah tidak ditulis ke log.
