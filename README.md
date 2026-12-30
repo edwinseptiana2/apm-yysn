@@ -1,6 +1,6 @@
 # APM Kiosk
 
-Prototype aplikasi native Windows menggunakan Rust dan egui, mengikuti [PRD APM](./PRD_APM.md).
+Prototype aplikasi native Windows menggunakan Rust dan egui, mengikuti [PRD APM](./PRD_APM.md) dan [Pedoman Desain UI/UX](./docs/UI_UX_DESIGN_RULES.md).
 
 ## Status MVP
 
