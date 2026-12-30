@@ -6,7 +6,7 @@ rust-version = "1.85"
 
 [dependencies]
 eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow"] }
-image = { version = "0.25.9", default-features = false, features = ["png"] }
+image = { version = "0.25.9", default-features = false, features = ["png", "jpeg", "ico"] }
 
 # Frista 3.0.1 (Tkinter) tidak mengekspos kolom No. BPJS sebagai kontrol
 # UI Automation yang dapat diisi; otomasi Win32 terarah hanya untuk Windows.
