@@ -35,6 +35,19 @@ Perintah `--frista-login` membuka Frista bila belum berjalan (path bawaan mesin 
 
 Perintah `--fill-frista-capture` menekan tombol "Ambil Foto" sehingga Frista benar-benar mengambil foto wajah dan mengirimkannya untuk pencocokan — hanya gunakan dengan data uji yang diotorisasi pada perangkat uji.
 
+### Kustomisasi branding per rumah sakit (`.env`)
+
+APM dapat dipakai untuk beberapa rumah sakit dengan mengatur kunci berikut di `.env` (variabel environment proses dengan nama sama didahulukan; path relatif terhadap folder tempat `.env` ditemukan; semua opsional — tanpa kunci, branding bawaan RSIA Al-Islam dipakai). Contoh lengkap ada di `.env.example`.
+
+| Kunci | Isi |
+|---|---|
+| `APM_RS_NAME` | Nama rumah sakit (judul header memakai huruf besar nama ini) |
+| `APM_WINDOW_TITLE` | Judul jendela aplikasi; default `{APM_RS_NAME} — Anjungan Pendaftaran Mandiri (APM)` |
+| `APM_HEADER_SUBTITLE` | Teks kecil di bawah judul header |
+| `APM_FOOTER_TEXT` | Isi footer; gunakan `\n` untuk pindah baris |
+| `APM_LOGO_PATH` | Path logo header (PNG/JPG) |
+| `APM_WINDOW_ICON_PATH` | Path ikon aplikasi (PNG/JPG/ICO); untuk ikon file `.exe` harus `.ico` dan memerlukan `cargo build` ulang karena dibaca `build.rs` saat kompilasi |
+
 Jalankan pengujian:
 
 ```powershell

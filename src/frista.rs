@@ -70,6 +70,7 @@ fn is_entry_candidate(class: &str, width: i32, height: i32, main_width: i32) -> 
 }
 
 /// Posisi jendela yang di-clamp agar sepenuhnya berada di layar virtual.
+#[allow(clippy::too_many_arguments)]
 fn clamped_origin(
     left: i32,
     top: i32,
@@ -102,22 +103,17 @@ pub fn open_and_login_frista() -> Result<()> {
     let (mut username, mut password) = load_frista_credentials()?;
     let result = open_and_login_with_credentials(&username, &password);
     // Hapus kredensial dari memori sebisa mungkin setelah dipakai.
-    for byte in unsafe { username.as_mut_vec() } {
-        *byte = 0;
-    }
-    for byte in unsafe { password.as_mut_vec() } {
-        *byte = 0;
-    }
+    unsafe { username.as_mut_vec() }.fill(0);
+    unsafe { password.as_mut_vec() }.fill(0);
     result
 }
 
-fn load_frista_credentials() -> Result<(String, String)> {
-    use std::path::PathBuf;
-    // Cari .env di direktori kerja dan di folder exe beserta leluhurnya
-    // (mis. target/debug/apm-kiosk.exe -> target -> root proyek), agar
-    // aplikasi yang dijalankan langsung dari folder exe tetap menemukannya.
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    let mut bases: Vec<PathBuf> = Vec::new();
+/// Kandidat lokasi file `.env`: direktori kerja dan folder exe beserta
+/// leluhurnya (mis. target/debug/apm-kiosk.exe -> target -> root proyek),
+/// agar aplikasi yang dijalankan langsung dari folder exe tetap menemukannya.
+fn env_candidates() -> Vec<std::path::PathBuf> {
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    let mut bases: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(cwd) = std::env::current_dir() {
         bases.push(cwd);
     }
@@ -134,7 +130,70 @@ fn load_frista_credentials() -> Result<(String, String)> {
             dir = current.parent();
         }
     }
-    for path in candidates {
+    candidates
+}
+
+/// Nilai satu kunci dari environment proses (prioritas) atau file `.env`.
+/// Mengembalikan nilai beserta direktori tempat `.env` ditemukan
+/// (atau direktori kerja untuk nilai dari environment proses).
+pub fn env_config_entry(key: &str) -> Option<(String, std::path::PathBuf)> {
+    if let Ok(value) = std::env::var(key) {
+        let value = value.trim().to_owned();
+        if !value.is_empty() {
+            let dir = std::env::current_dir().unwrap_or_default();
+            return Some((value, dir));
+        }
+    }
+    for path in env_candidates() {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Some(value) = parse_env_value(&text, key) {
+                let dir = path
+                    .parent()
+                    .map(std::borrow::ToOwned::to_owned)
+                    .unwrap_or_default();
+                return Some((value, dir));
+            }
+        }
+    }
+    None
+}
+
+pub fn env_config_value(key: &str) -> Option<String> {
+    env_config_entry(key).map(|(value, _dir)| value)
+}
+
+/// Parser satu nilai kunci dari teks `.env` (trim + lepas tanda kutip).
+fn parse_env_value(text: &str, wanted: &str) -> Option<String> {
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() == wanted {
+            let value = value.trim().trim_matches(|c| c == '"' || c == '\'');
+            if !value.is_empty() {
+                return Some(value.to_owned());
+            }
+        }
+    }
+    None
+}
+
+/// Judul jendela APM: dari `APM_WINDOW_TITLE`, atau disusun dari
+/// `APM_RS_NAME` dengan default nama RS saat ini.
+pub fn apm_window_title() -> String {
+    if let Some(title) = env_config_value("APM_WINDOW_TITLE") {
+        return title;
+    }
+    let rs_name = env_config_value("APM_RS_NAME").unwrap_or_else(|| "RSIA Al-Islam".to_owned());
+    format!("{rs_name} — Anjungan Pendaftaran Mandiri (APM)")
+}
+
+fn load_frista_credentials() -> Result<(String, String)> {
+    for path in env_candidates() {
         if let Ok(text) = std::fs::read_to_string(&path) {
             if let Some(pair) = parse_env_credentials(&text) {
                 return Ok(pair);
@@ -390,7 +449,7 @@ mod tests {
     use super::{
         clamped_origin, is_ambil_active, is_blue_pixel, is_entry_candidate, is_failure_text,
         is_green_pixel, is_red_pixel, is_success_text, is_white_pixel, parse_env_credentials,
-        validate_bpjs_number,
+        parse_env_value, validate_bpjs_number,
     };
 
     #[test]
@@ -439,6 +498,17 @@ mod tests {
         assert_eq!(p, "pass-dummy");
         assert!(parse_env_credentials("USERNAME_FRISTA=user-dummy\n").is_none());
         assert!(parse_env_credentials("").is_none());
+    }
+
+    #[test]
+    fn parses_single_env_value() {
+        let text = "# c\nAPM_RS_NAME=\"RS Sehat\"\nAPM_LOGO_PATH=\nLAIN=1\n";
+        assert_eq!(
+            parse_env_value(text, "APM_RS_NAME").as_deref(),
+            Some("RS Sehat")
+        );
+        assert_eq!(parse_env_value(text, "APM_LOGO_PATH"), None);
+        assert_eq!(parse_env_value(text, "TIDAK_ADA"), None);
     }
 
     #[test]
@@ -603,7 +673,7 @@ mod imp {
     fn window_rect(hwnd: windows::Win32::Foundation::HWND) -> Option<RECT> {
         let mut rect = RECT::default();
         // SAFETY: rect adalah variabel lokal yang valid untuk panggilan ini.
-        unsafe { GetWindowRect(hwnd, &mut rect).ok()? };
+        unsafe { GetWindowRect(hwnd, &raw mut rect).ok()? };
         Some(rect)
     }
 
@@ -614,7 +684,7 @@ mod imp {
         if len <= 0 {
             return String::new();
         }
-        String::from_utf16_lossy(&buf[..len as usize])
+        String::from_utf16_lossy(&buf[..usize::try_from(len).unwrap_or(0)])
     }
 
     fn window_text(hwnd: windows::Win32::Foundation::HWND) -> String {
@@ -624,20 +694,20 @@ mod imp {
         if len <= 0 {
             return String::new();
         }
-        String::from_utf16_lossy(&buf[..len as usize])
+        String::from_utf16_lossy(&buf[..usize::try_from(len).unwrap_or(0)])
     }
 
     fn process_id(hwnd: windows::Win32::Foundation::HWND) -> Option<u32> {
         let mut pid = 0u32;
         // SAFETY: pid adalah variabel lokal yang valid.
-        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut pid)) };
         (pid != 0).then_some(pid)
     }
 
     fn process_thread_id(hwnd: windows::Win32::Foundation::HWND) -> u32 {
         let mut pid = 0u32;
         // SAFETY: pid adalah variabel lokal yang valid.
-        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) }
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut pid)) }
     }
 
     fn exe_name(pid: u32) -> Option<String> {
@@ -645,17 +715,19 @@ mod imp {
         unsafe {
             let handle: HANDLE = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let mut buf = vec![0u16; 1024];
-            let mut size = buf.len() as u32;
+            let mut size = u32::try_from(buf.len()).unwrap_or(u32::MAX);
             let result = QueryFullProcessImageNameW(
                 handle,
                 PROCESS_NAME_WIN32,
                 PWSTR(buf.as_mut_ptr()),
-                &mut size,
+                &raw mut size,
             );
             let _ = CloseHandle(handle);
             result.ok()?;
             let path = String::from_utf16_lossy(&buf[..size as usize]);
-            path.rsplit(['\\', '/']).next().map(|name| name.to_owned())
+            path.rsplit(['\\', '/'])
+                .next()
+                .map(std::borrow::ToOwned::to_owned)
         }
     }
 
@@ -663,7 +735,7 @@ mod imp {
         let mut out = Vec::new();
         // SAFETY: out hidup selama EnumWindows; callback hanya menambahkan HWND.
         unsafe {
-            let _ = EnumWindows(Some(collect_proc), LPARAM(&mut out as *mut Vec<_> as isize));
+            let _ = EnumWindows(Some(collect_proc), LPARAM(&raw mut out as isize));
         }
         out
     }
@@ -677,7 +749,7 @@ mod imp {
             let _ = EnumChildWindows(
                 Some(parent),
                 Some(collect_proc),
-                LPARAM(&mut out as *mut Vec<_> as isize),
+                LPARAM(&raw mut out as isize),
             );
         }
         out
@@ -698,10 +770,7 @@ mod imp {
         let mut matches = Vec::new();
         // Frista yang sebelumnya di-embed lalu disembunyikan tetap
         // dikenali agar tidak terduplikasi saat dibuka dari APM lagi.
-        let allow_hidden = EMBED_STATE
-            .lock()
-            .map(|state| state.is_some())
-            .unwrap_or(false);
+        let allow_hidden = EMBED_STATE.lock().is_ok_and(|state| state.is_some());
         for hwnd in top_level_windows() {
             if !allow_hidden && !unsafe { IsWindowVisible(hwnd).as_bool() } {
                 continue;
@@ -852,7 +921,12 @@ mod imp {
 
     fn send(inputs: &[INPUT]) -> Result<()> {
         // SAFETY: inputs adalah array valid dengan ukuran struktur yang benar.
-        let sent = unsafe { SendInput(inputs, size_of::<INPUT>() as i32) };
+        let sent = unsafe {
+            SendInput(
+                inputs,
+                i32::try_from(size_of::<INPUT>()).unwrap_or(i32::MAX),
+            )
+        };
         if sent as usize != inputs.len() {
             return Err(err(
                 "Input keyboard/mouse ditolak Windows; pengisian dibatalkan.",
@@ -884,7 +958,7 @@ mod imp {
 
     /// Membawa jendela Frista ke depan. `SetForegroundWindow` biasa ditolak
     /// bila proses pemanggil bukan proses foreground, jadi thread pemanggil
-    /// ditempelkan sementara ke thread foreground (AttachThreadInput) —
+    /// ditempelkan sementara ke thread foreground (`AttachThreadInput`) —
     /// teknik standar untuk aktivasi jendela dari proses latar belakang.
     fn bring_to_foreground(main: windows::Win32::Foundation::HWND) {
         // SAFETY: semua HWND/thread id berasal dari panggilan Win32 yang valid;
@@ -947,7 +1021,7 @@ mod imp {
 
         let mut cursor = POINT::default();
         // SAFETY: cursor adalah variabel lokal yang valid.
-        let has_cursor = unsafe { GetCursorPos(&mut cursor).is_ok() };
+        let has_cursor = unsafe { GetCursorPos(&raw mut cursor).is_ok() };
 
         let result = (|| -> Result<()> {
             // Titik klik harus benar-benar berada di atas kolom Frista
@@ -1027,9 +1101,8 @@ mod imp {
         pred: impl Fn(u8, u8, u8) -> bool,
         step: i32,
     ) -> usize {
-        let rect = match window_rect(hwnd) {
-            Some(rect) => rect,
-            None => return 0,
+        let Some(rect) = window_rect(hwnd) else {
+            return 0;
         };
         let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
         if width <= 0 || height <= 0 {
@@ -1042,23 +1115,23 @@ mod imp {
                 return 0;
             }
             let mut count = 0usize;
-            let mut y = 0;
-            while y < height {
-                let mut x = 0;
-                while x < width {
-                    let raw = GetPixel(hdc, x, y).0;
+            let mut py = 0;
+            while py < height {
+                let mut px = 0;
+                while px < width {
+                    let raw = GetPixel(hdc, px, py).0;
                     // COLORREF tidak valid bernilai 0xFFFFFFFF.
                     if raw != 0xFFFF_FFFF {
-                        let r = (raw & 0xFF) as u8;
-                        let g = ((raw >> 8) & 0xFF) as u8;
-                        let b = ((raw >> 16) & 0xFF) as u8;
-                        if pred(r, g, b) {
+                        let red = (raw & 0xFF) as u8;
+                        let green = ((raw >> 8) & 0xFF) as u8;
+                        let blue = ((raw >> 16) & 0xFF) as u8;
+                        if pred(red, green, blue) {
                             count += 1;
                         }
                     }
-                    x += step;
+                    px += step;
                 }
-                y += step;
+                py += step;
             }
             let _ = ReleaseDC(Some(hwnd), hdc);
             count
@@ -1081,9 +1154,9 @@ mod imp {
     fn button_is_active_now(main: windows::Win32::Foundation::HWND) -> Result<bool> {
         let (_entry, button) = find_entry_and_button(main)?;
         let white = button_white_samples(button.hwnd);
-        let blue = camera_window(main)
-            .map(|camera| window_samples_where(camera.hwnd, is_blue_pixel, 6))
-            .unwrap_or(0);
+        let blue = camera_window(main).map_or(0, |camera| {
+            window_samples_where(camera.hwnd, is_blue_pixel, 6)
+        });
         Ok(is_ambil_active(white, blue))
     }
 
@@ -1105,7 +1178,7 @@ mod imp {
         let center_y = (button.rect.top + button.rect.bottom) / 2;
         let mut cursor = POINT::default();
         // SAFETY: cursor adalah variabel lokal yang valid.
-        let has_cursor = unsafe { GetCursorPos(&mut cursor).is_ok() };
+        let has_cursor = unsafe { GetCursorPos(&raw mut cursor).is_ok() };
         let result = (|| -> Result<()> {
             bring_to_foreground(main);
             // Titik klik harus benar-benar berada di atas tombol Frista.
@@ -1398,6 +1471,7 @@ mod imp {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     pub fn fill_and_capture(number: &str, progress: &mut dyn FnMut(&str)) -> Result<()> {
         let deadline = Instant::now() + RESILIENT_TOTAL;
         let mut presses = 0u32;
@@ -1426,18 +1500,11 @@ mod imp {
                 // Kredensial tidak ditemukan adalah kesalahan konfigurasi
                 // fatal: berhenti segera dengan pesan jelas, jangan
                 // mengulang percobaan login sampai batas waktu habis.
-                let (mut username, mut password) = match super::load_frista_credentials() {
-                    Ok(pair) => pair,
-                    Err(e) => return Err(e),
-                };
+                let (mut username, mut password) = super::load_frista_credentials()?;
                 progress("Login ke Frista...");
                 let login_result = open_and_login(&username, &password);
-                for byte in unsafe { username.as_mut_vec() } {
-                    *byte = 0;
-                }
-                for byte in unsafe { password.as_mut_vec() } {
-                    *byte = 0;
-                }
+                unsafe { username.as_mut_vec() }.fill(0);
+                unsafe { password.as_mut_vec() }.fill(0);
                 match login_result {
                     Ok(()) => continue,
                     Err(e) => {
@@ -1555,7 +1622,11 @@ mod imp {
             if !unsafe { IsWindowVisible(hwnd).as_bool() } {
                 continue;
             }
-            if window_text(hwnd).contains("APM - Pendaftaran Mandiri") {
+            let title = window_text(hwnd);
+            if title.contains(&super::apm_window_title())
+                || title.contains("Anjungan Pendaftaran Mandiri (APM)")
+                || title.contains("APM - Pendaftaran Mandiri")
+            {
                 return Ok(hwnd);
             }
         }
@@ -1572,13 +1643,14 @@ mod imp {
             DwmSetWindowAttribute(
                 apm,
                 DWMWA_USE_IMMERSIVE_DARK_MODE,
-                &dark as *const BOOL as *const std::ffi::c_void,
-                std::mem::size_of::<BOOL>() as u32,
+                (&raw const dark).cast::<std::ffi::c_void>(),
+                u32::try_from(std::mem::size_of::<BOOL>()).unwrap_or(4),
             )
             .is_ok()
         }
     }
 
+    #[allow(clippy::cast_possible_truncation)]
     pub fn position_over_apm_area(
         min_x: f32,
         min_y: f32,
@@ -1586,11 +1658,21 @@ mod imp {
         max_y: f32,
         pixels_per_point: f32,
     ) -> Result<()> {
+        const WS_POPUP: isize = 0x8000_0000_isize;
+        const WS_CAPTION: isize = 0x00C0_0000;
+        const WS_THICKFRAME: isize = 0x0004_0000;
+        const WS_BORDER: isize = 0x0080_0000;
+        const WS_SYSMENU: isize = 0x0008_0000;
+        const WS_MINIMIZEBOX: isize = 0x0002_0000;
+        const WS_MAXIMIZEBOX: isize = 0x0001_0000;
+        const WS_VISIBLE: isize = 0x1000_0000;
+        const WS_CLIPCHILDREN: isize = 0x0200_0000;
+        const WS_CLIPSIBLINGS: isize = 0x0400_0000;
         let apm = find_apm_window()?;
         let (main, _pid) = find_frista_window()?;
         let mut client_origin = POINT { x: 0, y: 0 };
         // SAFETY: client_origin adalah variabel lokal yang valid.
-        if !unsafe { ClientToScreen(apm, &mut client_origin).as_bool() } {
+        if !unsafe { ClientToScreen(apm, &raw mut client_origin).as_bool() } {
             return Err(err("Tidak dapat membaca posisi jendela APM."));
         }
         let x = client_origin.x + (min_x * pixels_per_point) as i32;
@@ -1614,17 +1696,7 @@ mod imp {
                 rect: (rect.left, rect.top, rect.right, rect.bottom),
             });
         }
-        let saved_style = guard.as_ref().map(|state| state.style).unwrap_or(0);
-        const WS_POPUP: isize = 0x8000_0000_isize;
-        const WS_CAPTION: isize = 0x00C0_0000;
-        const WS_THICKFRAME: isize = 0x0004_0000;
-        const WS_BORDER: isize = 0x0080_0000;
-        const WS_SYSMENU: isize = 0x0008_0000;
-        const WS_MINIMIZEBOX: isize = 0x0002_0000;
-        const WS_MAXIMIZEBOX: isize = 0x0001_0000;
-        const WS_VISIBLE: isize = 0x1000_0000;
-        const WS_CLIPCHILDREN: isize = 0x0200_0000;
-        const WS_CLIPSIBLINGS: isize = 0x0400_0000;
+        let saved_style = guard.as_ref().map_or(0, |state| state.style);
         let overlay_style = (saved_style
             & !(WS_CAPTION
                 | WS_THICKFRAME
@@ -1699,18 +1771,19 @@ mod imp {
         r"D:\master-software\BPJS FINGER PRINT\frista.v.3.0.1\frista.exe";
 
     fn ensure_frista_window() -> Result<(windows::Win32::Foundation::HWND, u32)> {
+        use std::os::windows::process::CommandExt;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
         if let Ok(found) = find_frista_window() {
             return Ok(found);
         }
-        let exe = std::env::var_os("FRISTA_EXE_PATH")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from(DEFAULT_FRISTA_EXE));
+        let exe = std::env::var_os("FRISTA_EXE_PATH").map_or_else(
+            || std::path::PathBuf::from(DEFAULT_FRISTA_EXE),
+            std::path::PathBuf::from,
+        );
         // Lepaskan Frista sepenuhnya dari proses ini: stdin/stdout/stderr
         // ke null dan tanpa konsol. Tanpa ini Frista (Python/PyInstaller)
         // mati sesaat setelah proses pemanggil berakhir karena broken pipe
         // pada stdout yang diwariskan.
-        use std::os::windows::process::CommandExt;
-        const DETACHED_PROCESS: u32 = 0x0000_0008;
         std::process::Command::new(&exe)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
@@ -1944,7 +2017,7 @@ mod imp {
 
         let mut cursor = POINT::default();
         // SAFETY: cursor adalah variabel lokal yang valid.
-        let has_cursor = unsafe { GetCursorPos(&mut cursor).is_ok() };
+        let has_cursor = unsafe { GetCursorPos(&raw mut cursor).is_ok() };
         let result = (|| -> Result<()> {
             type_into_field(main, pid, username_entry, username)?;
             type_into_field(main, pid, password_entry, password)?;
