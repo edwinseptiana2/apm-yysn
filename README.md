@@ -57,6 +57,10 @@ APM dapat dipakai untuk beberapa rumah sakit dengan mengatur kunci berikut di `.
 | `APM_FOOTER_TEXT` | Isi footer; gunakan `\n` untuk pindah baris |
 | `APM_LOGO_PATH` | Path logo header (PNG/JPG) |
 | `APM_WINDOW_ICON_PATH` | Path ikon aplikasi (PNG/JPG/ICO); untuk ikon file `.exe` harus `.ico` dan memerlukan `cargo build` ulang karena dibaca `build.rs` saat kompilasi |
+| `APM_JADWAL_API_URL` | URL endpoint API jadwal dokter hari ini (parameter `?hari=RABU` / `&hari=RABU` ditambahkan otomatis sesuai hari terpilih) |
+| `APM_JADWAL_BASIC_USER` | Username Basic Auth untuk API jadwal dokter |
+| `APM_JADWAL_BASIC_PASS` | Password Basic Auth untuk API jadwal dokter |
+| `APM_JADWAL_PHOTO_BASE_URL` | Base URL foto dokter (`baseurl_foto_dokter`) untuk path relatif `url_foto_dokter`; foto JPEG, PNG, dan WebP didukung; kosong = fallback ke origin `APM_JADWAL_API_URL` |
 
 Jalankan pengujian:
 

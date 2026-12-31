@@ -330,6 +330,7 @@ fn paint_background_cover(
 
 #[allow(unsafe_code)]
 mod frista;
+mod jadwal;
 #[allow(unsafe_code)]
 mod printer;
 
@@ -699,7 +700,6 @@ impl CoverageType {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InfoTopic {
-    DoctorSchedule,
     RoomAvailability,
     StaffAssistance,
 }
@@ -712,6 +712,7 @@ enum Screen {
     FristaProcess,
     Success,
     CheckQueue,
+    DoctorSchedule,
     IntegrationUnavailable,
     InfoOverlay(InfoTopic),
 }
@@ -738,7 +739,7 @@ fn stepper_state(
     queue_checked: bool,
 ) -> Option<(&'static [&'static str], usize)> {
     match screen {
-        Screen::Welcome | Screen::InfoOverlay(_) => None,
+        Screen::Welcome | Screen::DoctorSchedule | Screen::InfoOverlay(_) => None,
         Screen::Identify => match (flow, coverage) {
             (_, Some(CoverageType::Bpjs)) => Some((&CHECKIN_BPJS_STEPS, 0)),
             (FlowKind::DaftarUmum, _) => Some((&DAFTAR_STEPS, 0)),
@@ -1457,6 +1458,246 @@ fn navigation_bar(
     .inner
 }
 
+/// Keyboard QWERTY on-screen ter-embed untuk input teks pada layar sentuh kiosk.
+/// Mengembalikan `true` jika tombol Selesai/Tutup ditekan.
+#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::too_many_lines)]
+fn qwerty_keyboard(ui: &mut egui::Ui, value: &mut String, lang: Language) -> bool {
+    let is_id = lang == Language::Id;
+    let mut done = false;
+    let gap = SPACE_XS;
+    let key_h = 44.0_f32;
+
+    let key_btn = |ui: &mut egui::Ui,
+                   label: &str,
+                   w: f32,
+                   fill: egui::Color32,
+                   stroke: egui::Color32,
+                   fg: egui::Color32|
+     -> bool {
+        let resp = ui.add_sized(
+            [w, key_h],
+            egui::Button::new(egui::RichText::new(label).font(font_bold(14.0)).color(fg))
+                .fill(fill)
+                .corner_radius(RADIUS_CONTROL)
+                .stroke(egui::Stroke::new(1.0_f32, stroke)),
+        );
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        resp.clicked()
+    };
+
+    egui::Frame::new()
+        .fill(egui::Color32::from_rgb(236, 243, 240))
+        .stroke(egui::Stroke::new(1.0_f32, BRAND_BORDER))
+        .corner_radius(RADIUS_CARD_MD)
+        .inner_margin(egui::Margin::symmetric(12, 10))
+        .show(ui, |ui| {
+            let avail = ui.available_width();
+            let key_w = ((avail - gap * 10.0).max(0.0)) / 13.0;
+            let backspace_w = key_w * 3.0;
+            ui.set_width(avail);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = SPACE_XS;
+                let top_row = ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"];
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    for (i, ch) in top_row.iter().enumerate() {
+                        if i > 0 {
+                            ui.add_space(gap);
+                        }
+                        if key_btn(ui, ch, key_w, BRAND_WHITE, BRAND_BORDER, BRAND_NAVY) {
+                            value.push_str(ch);
+                        }
+                    }
+                    ui.add_space(gap);
+                    if key_btn(
+                        ui,
+                        "⌫ Backspace",
+                        backspace_w,
+                        BRAND_MINT,
+                        BRAND_BORDER,
+                        BRAND_NAVY,
+                    ) {
+                        value.pop();
+                    }
+                });
+
+                let middle_row = ["A", "S", "D", "F", "G", "H", "J", "K", "L"];
+                let middle_pad = key_w * 0.5;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.add_space(middle_pad);
+                    for (i, ch) in middle_row.iter().enumerate() {
+                        if i > 0 {
+                            ui.add_space(gap);
+                        }
+                        if key_btn(ui, ch, key_w, BRAND_WHITE, BRAND_BORDER, BRAND_NAVY) {
+                            value.push_str(ch);
+                        }
+                    }
+                });
+
+                let bottom_row = ["Z", "X", "C", "V", "B", "N", "M"];
+                let bottom_pad = key_w * 1.5;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.add_space(bottom_pad);
+                    for (i, ch) in bottom_row.iter().enumerate() {
+                        if i > 0 {
+                            ui.add_space(gap);
+                        }
+                        if key_btn(ui, ch, key_w, BRAND_WHITE, BRAND_BORDER, BRAND_NAVY) {
+                            value.push_str(ch);
+                        }
+                    }
+                });
+
+                // Baris aksi memanfaatkan lebar penuh; Backspace ada di samping P.
+                let action_avail = (avail - gap).max(0.0);
+                let space_w = action_avail * 0.68;
+                let done_w = action_avail - space_w;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    if key_btn(
+                        ui,
+                        if is_id { "Spasi" } else { "Space" },
+                        space_w,
+                        BRAND_WHITE,
+                        BRAND_BORDER,
+                        BRAND_NAVY,
+                    ) {
+                        value.push(' ');
+                    }
+                    ui.add_space(gap);
+                    if key_btn(
+                        ui,
+                        if is_id { "Selesai" } else { "Done" },
+                        done_w,
+                        BRAND_EMERALD,
+                        BRAND_EMERALD,
+                        BRAND_WHITE,
+                    ) {
+                        done = true;
+                    }
+                });
+            });
+        });
+
+    done
+}
+
+/// Avatar netral untuk foto dokter bila foto belum dimuat atau gagal diunduh.
+fn paint_doctor_placeholder(painter: &egui::Painter, rect: egui::Rect, sex: &str, name: &str) {
+    painter.rect_filled(rect, RADIUS_CONTROL, BRAND_MINT);
+    painter.rect_stroke(
+        rect,
+        RADIUS_CONTROL,
+        egui::Stroke::new(1.0_f32, BRAND_BORDER),
+        egui::StrokeKind::Inside,
+    );
+    let initials: String = name
+        .split_whitespace()
+        .filter(|part| part.chars().next().is_some_and(char::is_alphabetic))
+        .take(2)
+        .filter_map(|part| part.chars().next())
+        .collect::<String>()
+        .to_uppercase();
+    let label = if initials.is_empty() {
+        if sex.eq_ignore_ascii_case("f") {
+            "dr.P".to_owned()
+        } else {
+            "dr.".to_owned()
+        }
+    } else {
+        initials
+    };
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        label,
+        font_bold(18.0),
+        BRAND_EMERALD,
+    );
+}
+
+fn title_case_day(day: &str) -> String {
+    let mut chars = day.trim().chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    first.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase()
+}
+
+fn paint_calendar_icon(painter: &egui::Painter, rect: egui::Rect) {
+    let icon_color = egui::Color32::from_rgb(74, 133, 218);
+    let body = rect.shrink(2.0);
+    painter.rect_filled(body, 2.0, BRAND_WHITE);
+    painter.rect_stroke(
+        body,
+        2.0,
+        egui::Stroke::new(1.0_f32, icon_color),
+        egui::StrokeKind::Inside,
+    );
+    painter.line_segment(
+        [
+            egui::pos2(body.left() + 1.0, body.top() + 4.0),
+            egui::pos2(body.right() - 1.0, body.top() + 4.0),
+        ],
+        egui::Stroke::new(2.0_f32, icon_color),
+    );
+    for x in [body.left() + 4.0, body.center().x, body.right() - 4.0] {
+        painter.circle_filled(egui::pos2(x, body.bottom() - 3.0), 0.8, icon_color);
+    }
+}
+
+fn doctor_schedule_line(
+    ui: &mut egui::Ui,
+    day: &str,
+    detail: &str,
+    color: egui::Color32,
+    bold: bool,
+) {
+    let day = title_case_day(day);
+    let text = if day.is_empty() {
+        detail.to_owned()
+    } else {
+        format!("{day}: {detail}")
+    };
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), 18.0),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.spacing_mut().item_spacing.x = SPACE_SM;
+            let (icon_rect, _) =
+                ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+            paint_calendar_icon(ui.painter(), icon_rect);
+            let rich_text = egui::RichText::new(text).color(color);
+            ui.label(if bold {
+                rich_text.font(font_bold(13.0))
+            } else {
+                rich_text.font(egui::FontId::proportional(13.0))
+            });
+        },
+    );
+}
+
+fn has_practice_hours(hours: &str) -> bool {
+    let hours = hours.trim();
+    !hours.is_empty() && hours != "-"
+}
+
+fn doctor_schedule_line_count(doc: &jadwal::DoctorSchedule) -> usize {
+    doc.jadwal
+        .iter()
+        .map(|slot| {
+            usize::from(has_practice_hours(&slot.jam_praktek_reguler))
+                + usize::from(has_practice_hours(&slot.jam_praktek_eksekutif))
+        })
+        .sum()
+}
+
 /// Indikator lingkaran satu langkah stepper: centang bila selesai,
 /// nomor bila berlangsung/belum mulai.
 fn paint_step_indicator(
@@ -1508,6 +1749,9 @@ enum FristaEvent {
     Failed(String),
 }
 
+type JadwalFetchResult = (String, Result<Vec<jadwal::KlinikJadwal>, String>);
+type PhotoFetchResult = (String, Result<egui::ColorImage, String>);
+
 #[derive(Default)]
 #[allow(clippy::struct_excessive_bools)]
 struct ApmApp {
@@ -1529,9 +1773,140 @@ struct ApmApp {
     maximized_by_embed: bool,
     is_fullscreen: bool,
     focus_input: bool,
+    // State layar Jadwal Dokter Hari Ini
+    jadwal_config: Option<jadwal::JadwalConfig>,
+    selected_hari: String,
+    selected_clinic: Option<String>,
+    jadwal_search: String,
+    show_qwerty: bool,
+    jadwal_cache: std::collections::HashMap<String, Vec<jadwal::KlinikJadwal>>,
+    jadwal_loading: Option<String>,
+    jadwal_error: Option<String>,
+    jadwal_rx: Option<std::sync::mpsc::Receiver<JadwalFetchResult>>,
+    photo_textures: std::collections::HashMap<String, egui::TextureHandle>,
+    photo_failed: std::collections::HashSet<String>,
+    photo_in_flight: std::collections::HashSet<String>,
+    photo_tx: Option<std::sync::mpsc::Sender<PhotoFetchResult>>,
+    photo_rx: Option<std::sync::mpsc::Receiver<PhotoFetchResult>>,
 }
 
 impl ApmApp {
+    fn open_doctor_schedule(&mut self) {
+        if self.selected_hari.is_empty() {
+            jadwal::current_hari_wib().clone_into(&mut self.selected_hari);
+        }
+        self.selected_clinic = None;
+        self.jadwal_search.clear();
+        self.show_qwerty = false;
+        self.screen = Screen::DoctorSchedule;
+        let hari = self.selected_hari.clone();
+        if !self.jadwal_cache.contains_key(&hari) && self.jadwal_loading.as_deref() != Some(&hari) {
+            self.start_fetch_jadwal(&hari, false);
+        }
+    }
+
+    fn start_fetch_jadwal(&mut self, hari: &str, force: bool) {
+        let hari_owned = hari.to_owned();
+        if !force && self.jadwal_cache.contains_key(&hari_owned) {
+            self.jadwal_error = None;
+            return;
+        }
+        let config = match jadwal::JadwalConfig::load() {
+            Ok(cfg) => {
+                self.jadwal_config = Some(cfg.clone());
+                cfg
+            }
+            Err(msg) => {
+                self.jadwal_loading = None;
+                self.jadwal_error = Some(msg);
+                return;
+            }
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.jadwal_rx = Some(rx);
+        self.jadwal_loading = Some(hari_owned.clone());
+        self.jadwal_error = None;
+        std::thread::spawn(move || {
+            let result = jadwal::fetch_jadwal(&config);
+            let _ = tx.send((hari_owned, result));
+        });
+    }
+
+    fn ensure_photo_channel(&mut self) {
+        if self.photo_tx.is_none() || self.photo_rx.is_none() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.photo_tx = Some(tx);
+            self.photo_rx = Some(rx);
+        }
+    }
+
+    fn request_doctor_photo(&mut self, url: &str) {
+        if self.photo_textures.contains_key(url)
+            || self.photo_failed.contains(url)
+            || self.photo_in_flight.contains(url)
+        {
+            return;
+        }
+        let Some(config) = self.jadwal_config.clone() else {
+            return;
+        };
+        self.ensure_photo_channel();
+        let Some(tx) = self.photo_tx.clone() else {
+            return;
+        };
+        let url_owned = url.to_owned();
+        self.photo_in_flight.insert(url_owned.clone());
+        std::thread::spawn(move || {
+            let res = jadwal::fetch_photo_image(&url_owned, &config);
+            let _ = tx.send((url_owned, res));
+        });
+    }
+
+    fn poll_jadwal(&mut self, ctx: &egui::Context) {
+        if let Some(rx) = &self.jadwal_rx {
+            if let Ok((hari, result)) = rx.try_recv() {
+                if self.jadwal_loading.as_deref() == Some(&hari) {
+                    self.jadwal_loading = None;
+                }
+                self.jadwal_rx = None;
+                match result {
+                    Ok(clinics) => {
+                        self.jadwal_cache.insert(hari, clinics);
+                        self.jadwal_error = None;
+                    }
+                    Err(err) => {
+                        self.jadwal_error = Some(err);
+                    }
+                }
+                ctx.request_repaint();
+            }
+        }
+        if let Some(rx) = &self.photo_rx {
+            let mut updated = false;
+            while let Ok((url, result)) = rx.try_recv() {
+                self.photo_in_flight.remove(&url);
+                match result {
+                    Ok(image) => {
+                        let tex = ctx.load_texture(
+                            format!("doc-{url}"),
+                            image,
+                            egui::TextureOptions::LINEAR,
+                        );
+                        self.photo_textures.insert(url, tex);
+                    }
+                    Err(err) => {
+                        eprintln!("Peringatan: gagal memuat foto dokter ({url}): {err}");
+                        self.photo_failed.insert(url);
+                    }
+                }
+                updated = true;
+            }
+            if updated {
+                ctx.request_repaint();
+            }
+        }
+    }
+
     fn choose_coverage(&mut self, coverage: CoverageType, flow: FlowKind) {
         self.coverage = Some(coverage);
         self.flow = flow;
@@ -1745,9 +2120,9 @@ impl ApmApp {
                         13.0_f32,
                     )
                 };
-                let title_galley = ui
-                    .painter()
-                    .layout_no_wrap(title_text, font_bold(title_size), BRAND_WHITE);
+                let title_galley =
+                    ui.painter()
+                        .layout_no_wrap(title_text, font_bold(title_size), BRAND_WHITE);
                 let sub_galley = ui.painter().layout_no_wrap(
                     sub_text.to_owned(),
                     egui::FontId::proportional(sub_size),
@@ -1804,9 +2179,8 @@ impl ApmApp {
                 }
                 if fs_resp.on_hover_text(fs_tip).clicked() {
                     self.is_fullscreen = !self.is_fullscreen;
-                    context.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
-                        self.is_fullscreen,
-                    ));
+                    context
+                        .send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.is_fullscreen));
                 }
                 right_x = fs_rect.left() - SPACE_SM;
 
@@ -1858,10 +2232,7 @@ impl ApmApp {
                     );
                 }
                 ui.painter().galley(
-                    egui::pos2(
-                        lang_start_x + icon_w,
-                        center_y - lang_galley.size().y * 0.5,
-                    ),
+                    egui::pos2(lang_start_x + icon_w, center_y - lang_galley.size().y * 0.5),
                     lang_galley,
                     BRAND_WHITE,
                 );
@@ -1923,9 +2294,9 @@ impl ApmApp {
 
                 // Jam & hari tanggal rata kanan serta rata tengah vertikal.
                 let clock_right = right_x - SPACE_SM;
-                let time_galley = ui
-                    .painter()
-                    .layout_no_wrap(time_str, font_bold(24.0), BRAND_WHITE);
+                let time_galley =
+                    ui.painter()
+                        .layout_no_wrap(time_str, font_bold(24.0), BRAND_WHITE);
                 let date_galley = ui.painter().layout_no_wrap(
                     date_str,
                     egui::FontId::proportional(12.5),
@@ -1965,7 +2336,10 @@ impl ApmApp {
                     .branding
                     .footer_lines
                     .iter()
-                    .map(|line| ui.painter().layout_no_wrap(line.clone(), font.clone(), BRAND_MUTED))
+                    .map(|line| {
+                        ui.painter()
+                            .layout_no_wrap(line.clone(), font.clone(), BRAND_MUTED)
+                    })
                     .collect();
                 let total_h: f32 = galleys.iter().map(|g| g.size().y).sum::<f32>()
                     + gap * galleys.len().saturating_sub(1) as f32;
@@ -1990,8 +2364,11 @@ impl eframe::App for ApmApp {
             LIGHT_TITLE_BAR.store(true, std::sync::atomic::Ordering::Relaxed);
         }
         self.poll_frista_progress();
+        self.poll_jadwal(context);
         if matches!(self.screen, Screen::FristaProcess) {
             context.request_repaint_after(std::time::Duration::from_millis(200));
+        } else if self.jadwal_loading.is_some() || !self.photo_in_flight.is_empty() {
+            context.request_repaint_after(std::time::Duration::from_millis(120));
         } else {
             // Segarkan jam digital WIB secara berkala.
             context.request_repaint_after(std::time::Duration::from_secs(10));
@@ -2029,6 +2406,7 @@ impl eframe::App for ApmApp {
                                 Screen::FristaProcess => self.show_frista_process(ui),
                                 Screen::Success => self.show_success(ui),
                                 Screen::CheckQueue => self.show_check_queue(ui),
+                                Screen::DoctorSchedule => self.show_doctor_schedule(ui),
                                 Screen::IntegrationUnavailable => self.show_integration_status(ui),
                                 Screen::InfoOverlay(topic) => self.show_info_overlay(ui, topic),
                             }
@@ -2488,7 +2866,7 @@ impl ApmApp {
             self.focus_input = true;
             self.screen = Screen::CheckQueue;
         } else if jadwal_clicked {
-            self.screen = Screen::InfoOverlay(InfoTopic::DoctorSchedule);
+            self.open_doctor_schedule();
         } else if kamar_clicked {
             self.screen = Screen::InfoOverlay(InfoTopic::RoomAvailability);
         } else if bantuan_clicked {
@@ -2791,7 +3169,9 @@ impl ApmApp {
                             ui.add_space(SPACE_XL);
                             let kc = ui
                                 .horizontal(|ui| {
-                                    ui.add_space(((ui.available_width() - keypad_w) / 2.0).max(0.0));
+                                    ui.add_space(
+                                        ((ui.available_width() - keypad_w) / 2.0).max(0.0),
+                                    );
                                     numeric_keypad(ui, &mut self.patient_identifier)
                                 })
                                 .inner;
@@ -2827,9 +3207,11 @@ impl ApmApp {
                                                     .color(BRAND_NAVY),
                                                 );
                                                 ui.label(
-                                                    egui::RichText::new(coverage.identifier_label())
-                                                        .font(egui::FontId::proportional(14.5))
-                                                        .color(BRAND_MUTED),
+                                                    egui::RichText::new(
+                                                        coverage.identifier_label(),
+                                                    )
+                                                    .font(egui::FontId::proportional(14.5))
+                                                    .color(BRAND_MUTED),
                                                 );
                                             });
                                         });
@@ -3058,22 +3440,611 @@ impl ApmApp {
         }
     }
 
+    #[allow(clippy::too_many_lines, clippy::cast_precision_loss)]
+    fn show_doctor_schedule(&mut self, ui: &mut egui::Ui) {
+        let is_id = self.language == Language::Id;
+        let max_w = 1080.0_f32;
+        let container_w = max_w.min((ui.available_width() - SPACE_2XL).max(280.0));
+        let pad = ((ui.available_width() - container_w) / 2.0).max(0.0);
+
+        let mut refresh_clicked = false;
+        let mut pending_photo_urls: Vec<String> = Vec::new();
+        let today_hari = jadwal::current_hari_wib();
+
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.add_space(pad);
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 245))
+                .stroke(egui::Stroke::new(1.0_f32, BRAND_BORDER))
+                .corner_radius(RADIUS_CARD_LG)
+                .inner_margin(egui::Margin::symmetric(24, 24))
+                .show(ui, |ui| {
+                    let inner_w = (container_w - 48.0).max(232.0);
+                    ui.set_width(inner_w);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = SPACE_MD;
+
+                        // Header layar jadwal dokter + tombol Muat Ulang.
+                        ui.horizontal(|ui| {
+                            if let Some(textures) = &self.textures {
+                                ui.add(egui::Image::new((
+                                    textures.info_jadwal.id(),
+                                    egui::vec2(ICON_XL, ICON_XL),
+                                )));
+                                ui.add_space(SPACE_SM);
+                            }
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = SPACE_XS;
+                                ui.label(
+                                    egui::RichText::new(if is_id {
+                                        "Jadwal Dokter Hari Ini"
+                                    } else {
+                                        "Today's Doctor Schedule"
+                                    })
+                                    .font(font_bold(24.0))
+                                    .color(BRAND_NAVY),
+                                );
+                                ui.label(
+                                    egui::RichText::new(if is_id {
+                                        "Pilih klinik atau ketik nama dokter untuk mencari jadwal"
+                                    } else {
+                                        "Choose a clinic or type a doctor's name to search"
+                                    })
+                                    .font(egui::FontId::proportional(14.0))
+                                    .color(BRAND_MUTED),
+                                );
+                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    let btn = ui.add_sized(
+                                        [44.0, 44.0],
+                                        egui::Button::new(
+                                            egui::RichText::new("↻")
+                                                .font(font_bold(22.0))
+                                                .color(BRAND_EMERALD),
+                                        )
+                                        .fill(BRAND_BACKGROUND)
+                                        .corner_radius(RADIUS_CONTROL)
+                                        .stroke(egui::Stroke::NONE),
+                                    );
+                                    if btn.hovered() {
+                                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                    }
+                                    refresh_clicked = btn
+                                        .on_hover_text(if is_id {
+                                            "Muat ulang jadwal"
+                                        } else {
+                                            "Refresh schedule"
+                                        })
+                                        .clicked();
+                                    if refresh_clicked {
+                                        self.selected_clinic = None;
+                                        self.jadwal_search.clear();
+                                        self.show_qwerty = false;
+                                    }
+                                },
+                            );
+                        });
+
+                        // Konten jadwal berdasarkan state loading / error / data.
+                        let active_hari = self.selected_hari.clone();
+                        let is_loading = self.jadwal_loading.as_deref() == Some(&active_hari);
+                        let cached_clinics = self.jadwal_cache.get(&active_hari).cloned();
+
+                        // Baris filter sejajar: Select Option Klinik + Cari Dokter + Hapus + Keyboard.
+                        let all_label = if is_id {
+                            "Semua Klinik"
+                        } else {
+                            "All Clinics"
+                        };
+                        let current_label = self
+                            .selected_clinic
+                            .as_deref()
+                            .unwrap_or(all_label)
+                            .to_owned();
+                        let control_h = 44.0_f32;
+                        let compact_filters = inner_w < 580.0;
+                        let kbd_btn_w = if compact_filters { 108.0 } else { 128.0 };
+                        let min_search_w = if compact_filters { 120.0 } else { 160.0 };
+                        let clear_btn_w = if self.jadwal_search.is_empty() {
+                            0.0
+                        } else {
+                            78.0 + SPACE_SM
+                        };
+                        let clinic_font = font_medium(16.0);
+                        let max_clinic_text_w = ui.fonts(|fonts| {
+                            std::iter::once(all_label)
+                                .chain(cached_clinics.iter().flatten().map(|clinic| {
+                                    clinic.nama_klinik.as_str()
+                                }))
+                                .map(|label| {
+                                    fonts
+                                        .layout_no_wrap(
+                                            label.to_owned(),
+                                            clinic_font.clone(),
+                                            BRAND_NAVY,
+                                        )
+                                        .size()
+                                        .x
+                                })
+                                .fold(0.0_f32, f32::max)
+                        });
+                        let max_clinic_combo_w = (inner_w
+                            - min_search_w
+                            - kbd_btn_w
+                            - SPACE_SM * 2.0
+                            - clear_btn_w)
+                            .max(180.0);
+                        let clinic_combo_w = if compact_filters {
+                            inner_w
+                        } else {
+                            (max_clinic_text_w + 48.0).clamp(180.0, max_clinic_combo_w)
+                        };
+                        let search_w = if compact_filters {
+                            (inner_w - kbd_btn_w - SPACE_SM - clear_btn_w).max(min_search_w)
+                        } else {
+                            (inner_w
+                                - clinic_combo_w
+                                - SPACE_SM
+                                - kbd_btn_w
+                                - SPACE_SM
+                                - clear_btn_w)
+                                .max(min_search_w)
+                        };
+
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = SPACE_SM;
+
+                            // Select option klinik (tinggi & radius seragam dengan input pencarian).
+                            let prev_radius = ui.style().visuals.widgets.inactive.corner_radius;
+                            let prev_interact_y = ui.style().spacing.interact_size.y;
+                            ui.style_mut().visuals.widgets.inactive.corner_radius =
+                                egui::CornerRadius::same(8);
+                            ui.style_mut().visuals.widgets.hovered.corner_radius =
+                                egui::CornerRadius::same(8);
+                            ui.style_mut().visuals.widgets.active.corner_radius =
+                                egui::CornerRadius::same(8);
+                            ui.style_mut().spacing.interact_size.y = control_h;
+                            egui::ComboBox::from_id_salt("jadwal-clinic-select")
+                                .width(clinic_combo_w)
+                                .selected_text(
+                                    egui::RichText::new(&current_label)
+                                        .font(clinic_font.clone())
+                                        .color(BRAND_NAVY),
+                                )
+                                .show_ui(ui, |ui| {
+                                    if ui
+                                        .selectable_label(
+                                            self.selected_clinic.is_none(),
+                                            egui::RichText::new(all_label)
+                                                .font(clinic_font.clone())
+                                                .color(BRAND_NAVY),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.selected_clinic = None;
+                                    }
+                                    if let Some(ref clinics) = cached_clinics {
+                                        for clinic in clinics {
+                                            if clinic.nama_klinik.trim().is_empty() {
+                                                continue;
+                                            }
+                                            let selected = self
+                                                .selected_clinic
+                                                .as_deref()
+                                                .is_some_and(|c| {
+                                                    c.eq_ignore_ascii_case(&clinic.nama_klinik)
+                                                });
+                                            if ui
+                                                .selectable_label(
+                                                    selected,
+                                                    egui::RichText::new(&clinic.nama_klinik)
+                                                        .font(clinic_font.clone())
+                                                        .color(BRAND_NAVY),
+                                                )
+                                                .clicked()
+                                            {
+                                                self.selected_clinic =
+                                                    Some(clinic.nama_klinik.clone());
+                                            }
+                                        }
+                                    }
+                                });
+                            ui.style_mut().visuals.widgets.inactive.corner_radius = prev_radius;
+                            ui.style_mut().visuals.widgets.hovered.corner_radius = prev_radius;
+                            ui.style_mut().visuals.widgets.active.corner_radius = prev_radius;
+                            ui.style_mut().spacing.interact_size.y = prev_interact_y;
+
+                            // Input pencarian dokter/klinik.
+                            let search_id = ui.make_persistent_id("jadwal-search-input");
+                            let is_focused =
+                                self.show_qwerty || ui.memory(|m| m.has_focus(search_id));
+                            egui::Frame::new()
+                                .fill(BRAND_WHITE)
+                                .stroke(egui::Stroke::new(
+                                    if is_focused { 2.0_f32 } else { 1.0_f32 },
+                                    if is_focused { BRAND_TEAL } else { BRAND_BORDER },
+                                ))
+                                .corner_radius(RADIUS_CONTROL)
+                                .inner_margin(egui::Margin::symmetric(12, 7))
+                                .show(ui, |ui| {
+                                    let field_w = (search_w - 24.0).max(100.0);
+                                    ui.set_width(field_w);
+                                    let resp = ui.add_sized(
+                                        [field_w, control_h - 14.0],
+                                        egui::TextEdit::singleline(&mut self.jadwal_search)
+                                            .id(search_id)
+                                            .frame(false)
+                                            .font(font_medium(14.5))
+                                            .vertical_align(egui::Align::Center)
+                                            .hint_text(if is_id {
+                                                "Cari nama dokter..."
+                                            } else {
+                                                "Search doctor name..."
+                                            }),
+                                    );
+                                    if resp.gained_focus() || resp.clicked() {
+                                        self.show_qwerty = true;
+                                    }
+                                });
+
+                            if !self.jadwal_search.is_empty() {
+                                let clr = ui.add_sized(
+                                    [78.0, control_h],
+                                    egui::Button::new(
+                                        egui::RichText::new(if is_id { "Hapus" } else { "Clear" })
+                                            .font(font_bold(13.5))
+                                            .color(BRAND_RED),
+                                    )
+                                    .fill(BRAND_ALERT_BG)
+                                    .corner_radius(RADIUS_CONTROL)
+                                    .stroke(egui::Stroke::new(1.0_f32, BRAND_ALERT_BORDER)),
+                                );
+                                if clr.clicked() {
+                                    self.jadwal_search.clear();
+                                }
+                            }
+
+                            let kbd_resp = ui.add_sized(
+                                [kbd_btn_w, control_h],
+                                egui::Button::new(
+                                    egui::RichText::new(if self.show_qwerty {
+                                        if is_id {
+                                            "Tutup Keyboard"
+                                        } else {
+                                            "Hide Keyboard"
+                                        }
+                                    } else {
+                                        "Keyboard"
+                                    })
+                                    .font(font_bold(13.0))
+                                    .color(if self.show_qwerty {
+                                        BRAND_WHITE
+                                    } else {
+                                        BRAND_NAVY
+                                    }),
+                                )
+                                .fill(if self.show_qwerty {
+                                    BRAND_NAVY
+                                } else {
+                                    BRAND_MINT
+                                })
+                                .corner_radius(RADIUS_CONTROL)
+                                .stroke(egui::Stroke::new(1.0_f32, BRAND_BORDER)),
+                            );
+                            if kbd_resp.clicked() {
+                                self.show_qwerty = !self.show_qwerty;
+                            }
+                        });
+
+                        // Keyboard QWERTY on-screen ter-embed saat input teks aktif.
+                        if self.show_qwerty
+                            && qwerty_keyboard(ui, &mut self.jadwal_search, self.language)
+                        {
+                            self.show_qwerty = false;
+                        }
+
+                        if is_loading && cached_clinics.is_none() {
+                            ui.add_space(SPACE_LG);
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(
+                                    egui::RichText::new(if is_id {
+                                        "Memuat jadwal dokter..."
+                                    } else {
+                                        "Loading doctor schedule..."
+                                    })
+                                    .font(font_medium(14.5))
+                                    .color(BRAND_NAVY),
+                                );
+                            });
+                            ui.add_space(SPACE_LG);
+                        } else if let Some(err) = self.jadwal_error.clone() {
+                            status_banner(
+                                ui,
+                                "⚠",
+                                &err,
+                                BRAND_ALERT_BG,
+                                BRAND_ALERT_BORDER,
+                                BRAND_RED,
+                            );
+                            let retry = ui.add_sized(
+                                [160.0, control_h],
+                                egui::Button::new(
+                                    egui::RichText::new(if is_id {
+                                        "Coba Lagi"
+                                    } else {
+                                        "Try Again"
+                                    })
+                                    .font(font_bold(14.0))
+                                    .color(BRAND_WHITE),
+                                )
+                                .fill(BRAND_EMERALD)
+                                .corner_radius(RADIUS_CONTROL),
+                            );
+                            if retry.clicked() {
+                                refresh_clicked = true;
+                            }
+                        } else if let Some(clinics) = cached_clinics {
+
+                            let filtered = jadwal::filter_clinics(
+                                &clinics,
+                                self.selected_clinic.as_deref(),
+                                &self.jadwal_search,
+                            );
+                            if filtered.is_empty() {
+                                status_banner(
+                                    ui,
+                                    "ℹ",
+                                    if is_id {
+                                        "Tidak ada jadwal dokter yang cocok dengan filter atau pencarian Anda."
+                                    } else {
+                                        "No doctor schedules match your filter or search."
+                                    },
+                                    BRAND_MINT,
+                                    BRAND_BORDER,
+                                    BRAND_NAVY,
+                                );
+                            } else {
+                                let column_count = if inner_w >= 860.0 { 2 } else { 1 };
+                                let col_gap = SPACE_LG;
+                                let card_w = if column_count == 2 {
+                                    (inner_w - SPACE_LG - col_gap) / 2.0
+                                } else {
+                                    inner_w - SPACE_LG
+                                };
+                                for clinic in &filtered {
+                                    ui.add_space(SPACE_SM);
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = SPACE_SM;
+                                        ui.label(
+                                            egui::RichText::new(&clinic.nama_klinik)
+                                                .font(font_bold(16.0))
+                                                .color(BRAND_EMERALD),
+                                        );
+                                        ui.label(
+                                            egui::RichText::new(format!(
+                                                "({} dokter)",
+                                                clinic.doctors.len()
+                                            ))
+                                            .font(egui::FontId::proportional(13.0))
+                                            .color(BRAND_MUTED),
+                                        );
+                                    });
+                                    let (separator, _) = ui.allocate_exact_size(
+                                        egui::vec2(inner_w, 1.0),
+                                        egui::Sense::hover(),
+                                    );
+                                    ui.painter().line_segment(
+                                        [separator.left_center(), separator.right_center()],
+                                        egui::Stroke::new(1.0_f32, BRAND_BORDER),
+                                    );
+
+                                    for doctors in clinic.doctors.chunks(column_count) {
+                                        let max_schedule_lines = doctors
+                                            .iter()
+                                            .map(doctor_schedule_line_count)
+                                            .max()
+                                            .unwrap_or_default();
+                                        let has_leave = doctors.iter().any(|doc| {
+                                            doc.ket_cuti.as_deref().is_some_and(|cuti| {
+                                                !cuti.trim().is_empty()
+                                            })
+                                        });
+                                        let card_min_height = 64.0_f32.max(
+                                            20.0
+                                                + max_schedule_lines as f32 * 20.0
+                                                + if has_leave { 28.0 } else { 0.0 },
+                                        );
+                                        ui.horizontal_top(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 0.0;
+                                            ui.add_space(SPACE_LG);
+                                            for (idx, doc) in doctors.iter().enumerate() {
+                                                if idx > 0 {
+                                                    ui.add_space(col_gap);
+                                                }
+                                                let photo_url = self.jadwal_config.as_ref().and_then(|cfg| {
+                                                    doc.url_foto_dokter.as_deref().and_then(|p| {
+                                                        jadwal::resolve_photo_url(
+                                                            cfg.photo_base_url.as_deref(),
+                                                            &cfg.api_url,
+                                                            p,
+                                                        )
+                                                    })
+                                                });
+                                                if let Some(ref url) = photo_url {
+                                                    pending_photo_urls.push(url.clone());
+                                                }
+                                                let photo_tex = photo_url
+                                                    .as_ref()
+                                                    .and_then(|u| self.photo_textures.get(u));
+
+                                                egui::Frame::new()
+                                                    .fill(BRAND_WHITE)
+                                                    .stroke(egui::Stroke::new(
+                                                        1.0_f32,
+                                                        egui::Color32::from_rgb(222, 226, 231),
+                                                    ))
+                                                    .corner_radius(RADIUS_CARD_MD)
+                                                    .inner_margin(egui::Margin::symmetric(12, 12))
+                                                    .show(ui, |ui| {
+                                                        ui.set_width((card_w - 24.0).max(180.0));
+                                                        ui.set_min_height(card_min_height);
+                                                        ui.horizontal_top(|ui| {
+                                                            ui.spacing_mut().item_spacing.x =
+                                                                SPACE_MD;
+                                                            let img_size =
+                                                                egui::vec2(64.0, 64.0);
+                                                            let (img_rect, _) =
+                                                                ui.allocate_exact_size(
+                                                                    img_size,
+                                                                    egui::Sense::hover(),
+                                                                );
+                                                            if let Some(tex) = photo_tex {
+                                                                ui.put(
+                                                                    img_rect,
+                                                                    egui::Image::new((
+                                                                        tex.id(),
+                                                                        img_size,
+                                                                    ))
+                                                                    .fit_to_exact_size(img_size)
+                                                                    .corner_radius(RADIUS_CONTROL),
+                                                                );
+                                                            } else {
+                                                                paint_doctor_placeholder(
+                                                                    ui.painter(),
+                                                                    img_rect,
+                                                                    &doc.sex,
+                                                                    &doc.nama_dokter,
+                                                                );
+                                                            }
+
+                                                            ui.vertical(|ui| {
+                                                                ui.spacing_mut().item_spacing.y =
+                                                                    2.0;
+                                                                ui.label(
+                                                                    egui::RichText::new(
+                                                                        &doc.nama_dokter,
+                                                                    )
+                                                                    .font(font_bold(15.0))
+                                                                    .color(BRAND_NAVY),
+                                                                );
+                                                                for slot in &doc.jadwal {
+                                                                    let is_today = slot
+                                                                        .hari
+                                                                        .trim()
+                                                                        .eq_ignore_ascii_case(
+                                                                            today_hari,
+                                                                        );
+                                                                    if has_practice_hours(
+                                                                        &slot.jam_praktek_reguler,
+                                                                    ) {
+                                                                        doctor_schedule_line(
+                                                                            ui,
+                                                                            &slot.hari,
+                                                                            slot.jam_praktek_reguler
+                                                                                .trim(),
+                                                                            if is_today {
+                                                                                BRAND_EMERALD
+                                                                            } else {
+                                                                                BRAND_NAVY
+                                                                            },
+                                                                            is_today,
+                                                                        );
+                                                                    }
+                                                                    if has_practice_hours(
+                                                                        &slot.jam_praktek_eksekutif,
+                                                                    ) {
+                                                                        doctor_schedule_line(
+                                                                            ui,
+                                                                            &slot.hari,
+                                                                            &format!(
+                                                                                "Eksekutif {}",
+                                                                                slot.jam_praktek_eksekutif
+                                                                                    .trim()
+                                                                            ),
+                                                                            if is_today {
+                                                                                BRAND_TEAL
+                                                                            } else {
+                                                                                BRAND_MUTED
+                                                                            },
+                                                                            is_today,
+                                                                        );
+                                                                    }
+                                                                }
+                                                                if let Some(cuti) = doc
+                                                                    .ket_cuti
+                                                                    .as_deref()
+                                                                    .map(str::trim)
+                                                                    .filter(|cuti| !cuti.is_empty())
+                                                                {
+                                                                    ui.add_space(SPACE_SM);
+                                                                    ui.horizontal(|ui| {
+                                                                        ui.spacing_mut()
+                                                                            .item_spacing
+                                                                            .x = SPACE_XS;
+                                                                        let (marker_rect, _) =
+                                                                            ui.allocate_exact_size(
+                                                                                egui::vec2(
+                                                                                    4.0, 24.0,
+                                                                                ),
+                                                                                egui::Sense::hover(),
+                                                                            );
+                                                                        ui.painter().line_segment(
+                                                                            [
+                                                                                marker_rect
+                                                                                    .center_top(),
+                                                                                marker_rect
+                                                                                    .center_bottom(),
+                                                                            ],
+                                                                            egui::Stroke::new(
+                                                                                3.0_f32,
+                                                                                BRAND_GOLD,
+                                                                            ),
+                                                                        );
+                                                                        ui.add(
+                                                                            egui::Label::new(
+                                                                                egui::RichText::new(
+                                                                                format!(
+                                                                                    "Cuti: {cuti}"
+                                                                                ),
+                                                                                )
+                                                                                .font(font_bold(12.5))
+                                                                                .color(BRAND_RED),
+                                                                            )
+                                                                            .wrap(),
+                                                                        );
+                                                                    });
+                                                                }
+                                                            });
+                                                        });
+                                                    });
+                                            }
+                                        });
+                                        ui.add_space(SPACE_SM);
+                                    }
+                                }
+                            }
+                        }
+
+                    });
+                });
+        });
+
+        for url in pending_photo_urls {
+            self.request_doctor_photo(&url);
+        }
+        if refresh_clicked {
+            let hari = self.selected_hari.clone();
+            self.start_fetch_jadwal(&hari, true);
+        }
+    }
+
     fn show_info_overlay(&mut self, ui: &mut egui::Ui, topic: InfoTopic) {
         let is_id = self.language == Language::Id;
         let (title, body, icon) = match topic {
-            InfoTopic::DoctorSchedule => (
-                if is_id {
-                    "Jadwal Dokter Hari Ini"
-                } else {
-                    "Today's Doctor Schedule"
-                },
-                if is_id {
-                    "Data jadwal praktik dokter hari ini akan tampil di sini setelah terhubung dengan SIMRS. Untuk informasi sementara, silakan hubungi meja informasi."
-                } else {
-                    "Today's doctor schedule will appear here once connected to SIMRS. Please ask the information desk for assistance."
-                },
-                self.textures.as_ref().map(|t| &t.info_jadwal),
-            ),
             InfoTopic::RoomAvailability => (
                 if is_id {
                     "Informasi Kamar"
@@ -3144,7 +4115,7 @@ fn validate_identifier(identifier: &str) -> Result<(), &'static str> {
 mod tests {
     use super::{
         ApmApp, Branding, CoverageType, FlowKind, Language, Screen, card_width,
-        format_wib_datetime, stepper_state, validate_identifier,
+        format_wib_datetime, stepper_state, title_case_day, validate_identifier,
     };
 
     #[test]
@@ -3175,6 +4146,13 @@ mod tests {
             custom.logo_path,
             Some(base.join("assets").join("logo-rs.png"))
         );
+    }
+
+    #[test]
+    fn schedule_days_use_sentence_case() {
+        assert_eq!(title_case_day("SENIN"), "Senin");
+        assert_eq!(title_case_day(" sELASA "), "Selasa");
+        assert_eq!(title_case_day(""), "");
     }
 
     #[test]
@@ -3308,6 +4286,7 @@ mod tests {
             maximized_by_embed: false,
             is_fullscreen: false,
             focus_input: false,
+            ..ApmApp::default()
         }
     }
 
@@ -3388,6 +4367,7 @@ mod tests {
             maximized_by_embed: false,
             is_fullscreen: false,
             focus_input: false,
+            ..ApmApp::default()
         };
 
         app.submit_identifier_with(|_number, _progress| {
