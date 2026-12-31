@@ -535,6 +535,15 @@ fn main() -> eframe::Result<()> {
         None => ([1280.0, 900.0], true),
     };
     let options = eframe::NativeOptions {
+        renderer: eframe::Renderer::Wgpu,
+        wgpu_options: {
+            let mut options = eframe::egui_wgpu::WgpuConfiguration::default();
+            #[cfg(windows)]
+            if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_setup {
+                setup.instance_descriptor.backends = wgpu::Backends::DX12;
+            }
+            options
+        },
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(win_size)
             .with_min_inner_size([700.0, 520.0])
@@ -1492,6 +1501,13 @@ struct ApmApp {
 }
 
 impl ApmApp {
+    fn toggle_fullscreen(&mut self, context: &egui::Context) {
+        self.is_fullscreen = !self.is_fullscreen;
+        context.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.is_fullscreen));
+        context.request_repaint();
+        context.request_repaint_after(std::time::Duration::from_millis(50));
+    }
+
     fn choose_coverage(&mut self, coverage: CoverageType, flow: FlowKind) {
         self.coverage = Some(coverage);
         self.flow = flow;
@@ -1739,10 +1755,7 @@ impl ApmApp {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
                 if fs_resp.on_hover_text(fs_tip).clicked() {
-                    self.is_fullscreen = !self.is_fullscreen;
-                    context.send_viewport_cmd(egui::ViewportCommand::Fullscreen(
-                        self.is_fullscreen,
-                    ));
+                    self.toggle_fullscreen(context);
                 }
                 right_x = fs_rect.left() - SPACE_SM;
 
