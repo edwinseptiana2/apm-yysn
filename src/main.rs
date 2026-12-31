@@ -330,6 +330,8 @@ fn paint_background_cover(
 
 #[allow(unsafe_code)]
 mod frista;
+#[allow(unsafe_code)]
+mod printer;
 
 /// Konversi hari sejak Unix epoch ke `(tahun, bulan, hari)` Gregorian
 /// menggunakan algoritma civil-from-days (Howard Hinnant).
@@ -464,6 +466,27 @@ fn main() -> eframe::Result<()> {
                 }
             };
         }
+        if args.len() == 1 && args[0] == "--test-print-label" {
+            let branding = Branding::load();
+            let (time_str, date_str) = current_wib_datetime(Language::Id);
+            let datetime = format!("{date_str} {time_str}");
+            let footer_line = branding.footer_lines.first().cloned().unwrap_or_default();
+            return match printer::print_success_label(
+                "1234567890123",
+                &branding.rs_name,
+                &footer_line,
+                &datetime,
+            ) {
+                Ok(()) => {
+                    println!("OK: label uji tercetak.");
+                    Ok(())
+                }
+                Err(e) => {
+                    eprintln!("Gagal mencetak label uji: {e}");
+                    std::process::exit(1);
+                }
+            };
+        }
         if args.len() == 1 && args[0] == "--check-frista-button" {
             return match frista::ambil_foto_button_active() {
                 Ok(true) => {
@@ -500,7 +523,23 @@ fn main() -> eframe::Result<()> {
             return match frista::fill_bpjs_number_and_capture_with_progress(&args[1], &mut progress)
             {
                 Ok(()) => {
-                    println!("OK: kolom No. BPJS diisi, tombol Ambil Foto dan Cari ditekan.");
+                    let branding = Branding::load();
+                    let (time_str, date_str) = current_wib_datetime(Language::Id);
+                    let datetime = format!("{date_str} {time_str}");
+                    let footer_line = branding.footer_lines.first().cloned().unwrap_or_default();
+                    match printer::print_success_label(
+                        &args[1],
+                        &branding.rs_name,
+                        &footer_line,
+                        &datetime,
+                    ) {
+                        Ok(()) => println!(
+                            "OK: kolom No. BPJS diisi, tombol Ambil Foto dan Cari ditekan, label tercetak."
+                        ),
+                        Err(e) => {
+                            println!("OK: verifikasi selesai, tetapi label gagal dicetak: {e}");
+                        }
+                    }
                     Ok(())
                 }
                 Err(e) => {
@@ -511,7 +550,7 @@ fn main() -> eframe::Result<()> {
         }
         if initial_size.is_none() {
             eprintln!(
-                "Penggunaan: apm-kiosk [--window-size <WxH> | --frista-login | --fill-frista <nomor> | --fill-frista-capture <nomor> | --check-frista-button]"
+                "Penggunaan: apm-kiosk [--window-size <WxH> | --frista-login | --fill-frista <nomor> | --fill-frista-capture <nomor> | --check-frista-button | --test-print-label]"
             );
             std::process::exit(2);
         }
@@ -1465,7 +1504,7 @@ fn paint_step_indicator(
 /// Peristiwa dari thread otomatisasi Frista ke UI.
 enum FristaEvent {
     Progress(String),
-    Done,
+    Done(String),
     Failed(String),
 }
 
@@ -1480,6 +1519,7 @@ struct ApmApp {
     patient_identifier: String,
     validation_error: Option<String>,
     status_message: Option<String>,
+    print_status: String,
     frista_rx: Option<std::sync::mpsc::Receiver<FristaEvent>>,
     process_step: String,
     frista_embedded: bool,
@@ -1497,6 +1537,7 @@ impl ApmApp {
         self.flow = flow;
         self.patient_identifier.clear();
         self.validation_error = None;
+        self.print_status.clear();
         self.focus_input = true;
         self.screen = Screen::Identify;
     }
@@ -1512,15 +1553,36 @@ impl ApmApp {
     }
 
     fn submit_identifier(&mut self) {
-        self.submit_identifier_with(|number, progress| {
+        let branding = self.branding.clone();
+        self.submit_identifier_with(move |number, progress| {
             frista::fill_bpjs_number_and_capture_with_progress(number, progress)
-                .map_err(|e| e.to_string())
+                .map_err(|e| e.to_string())?;
+            // Verifikasi berhasil: cetak label draft ke printer thermal.
+            // Kegagalan cetak tidak membatalkan keberhasilan verifikasi.
+            let (time_str, date_str) = current_wib_datetime(Language::Id);
+            let datetime = format!("{date_str} {time_str}");
+            let footer_line = branding
+                .footer_lines
+                .first()
+                .cloned()
+                .unwrap_or_default();
+            Ok(match printer::print_success_label(
+                number,
+                &branding.rs_name,
+                &footer_line,
+                &datetime,
+            ) {
+                Ok(()) => "Label verifikasi telah dicetak ke printer.".to_owned(),
+                Err(reason) => format!(
+                    "Label gagal dicetak: {reason} Minta bantuan petugas untuk bukti verifikasi."
+                ),
+            })
         });
     }
 
     fn submit_identifier_with(
         &mut self,
-        fill_frista: impl FnOnce(&str, &mut dyn FnMut(&str)) -> Result<(), String> + Send + 'static,
+        fill_frista: impl FnOnce(&str, &mut dyn FnMut(&str)) -> Result<String, String> + Send + 'static,
     ) {
         if let Err(message) = validate_identifier(&self.patient_identifier) {
             self.validation_error = Some(message.to_owned());
@@ -1552,7 +1614,7 @@ impl ApmApp {
                     let _ = tx.send(FristaEvent::Progress(message.to_owned()));
                 };
                 let event = match fill_frista(&identifier, &mut progress) {
-                    Ok(()) => FristaEvent::Done,
+                    Ok(print_message) => FristaEvent::Done(print_message),
                     Err(reason) => FristaEvent::Failed(reason),
                 };
                 let _ = tx.send(event);
@@ -1571,10 +1633,11 @@ impl ApmApp {
                 Ok(FristaEvent::Progress(message)) => {
                     self.process_step = message;
                 }
-                Ok(FristaEvent::Done) => {
+                Ok(FristaEvent::Done(print_message)) => {
                     self.frista_rx = None;
                     let _ = frista::unembed_and_hide_frista();
                     self.frista_embedded = false;
+                    self.print_status = print_message;
                     self.screen = Screen::Success;
                     break;
                 }
@@ -1612,6 +1675,7 @@ impl ApmApp {
         self.patient_identifier.clear();
         self.validation_error = None;
         self.status_message = None;
+        self.print_status.clear();
         self.frista_rx = None;
         self.process_step.clear();
         self.coverage = None;
@@ -2922,6 +2986,15 @@ impl ApmApp {
                 .font(egui::FontId::proportional(15.0))
                 .color(BRAND_MUTED),
             );
+            if !self.print_status.is_empty() {
+                ui.add_space(SPACE_MD);
+                let failed = self.print_status.contains("gagal dicetak");
+                ui.label(
+                    egui::RichText::new(&self.print_status)
+                        .font(font_medium(15.0))
+                        .color(if failed { BRAND_RED } else { BRAND_EMERALD }),
+                );
+            }
             ui.add_space(SPACE_XL);
             go_home = icon_nav_button(
                 ui,
@@ -3255,7 +3328,7 @@ mod tests {
         app.submit_identifier_with(|number, progress| {
             assert_eq!(number, "1234567890123");
             progress("Mengisi...");
-            Ok(())
+            Ok("Label verifikasi telah dicetak ke printer.".to_owned())
         });
 
         assert_eq!(app.patient_identifier, "");
@@ -3263,6 +3336,7 @@ mod tests {
         drive_until_settled(&mut app);
         assert!(matches!(app.screen, Screen::Success));
         assert!(app.status_message.is_none());
+        assert!(app.print_status.contains("dicetak"));
     }
 
     #[test]

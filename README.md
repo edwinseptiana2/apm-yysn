@@ -35,6 +35,16 @@ Perintah `--frista-login` membuka Frista bila belum berjalan (path bawaan mesin 
 
 Perintah `--fill-frista-capture` menekan tombol "Ambil Foto" sehingga Frista benar-benar mengambil foto wajah dan mengirimkannya untuk pencocokan — hanya gunakan dengan data uji yang diotorisasi pada perangkat uji.
 
+### Label draft otomatis ke printer TM-T82
+
+Setelah verifikasi wajah Frista berhasil (termasuk pop-up verifikasi berulang), APM otomatis mencetak label draft (bukti verifikasi, **bukan** bukti resmi SIMRS) ke printer thermal Epson TM-T82 via spooler Windows (ESC/POS RAW): nama RS dari branding, tanggal/jam WIB, nomor BPJS/NIK, status BERHASIL, dan footer. Kegagalan cetak tidak membatalkan keberhasilan verifikasi — statusnya tampil di layar sukses.
+
+| Kunci | Isi |
+|---|---|
+| `APM_PRINTER_NAME` | Nama printer tujuan (kosong = cari printer lokal yang namanya mengandung `TM-T82`) |
+
+Uji cetak tanpa alur Frista: `cargo run -- --test-print-label` (mencetak label contoh dengan nomor dummy).
+
 ### Kustomisasi branding per rumah sakit (`.env`)
 
 APM dapat dipakai untuk beberapa rumah sakit dengan mengatur kunci berikut di `.env` (variabel environment proses dengan nama sama didahulukan; path relatif terhadap folder tempat `.env` ditemukan; semua opsional — tanpa kunci, branding bawaan RSIA Al-Islam dipakai). Contoh lengkap ada di `.env.example`.
